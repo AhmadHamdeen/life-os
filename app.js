@@ -9,7 +9,7 @@
   var App = window.App = {};
   var KEY = 'lifeos.v1';
   var SCHEMA = 4;                 // bump when the data shape changes
-  var APP_VERSION = '2.4.0';      // shown in Settings, must match sw.js VERSION
+  var APP_VERSION = '2.6.0';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -1191,7 +1191,58 @@
       root.appendChild(el);
       setTimeout(function () { if (el.parentNode) el.remove(); }, 45000);
     },
+    general: function () {
+      var r = (state.db.settings && state.db.settings.reminders) || {};
+      if (!r.enabled) return [];
+      var today = L.todayKey(), now = new Date(), cur = now.getHours() * 60 + now.getMinutes();
+      var ws = Number(state.db.profile.weekStart) || 6;
+      var weekKey = L.weekStartKey(today, ws);
+      var fired = r.fired || {};
+      var out = [];
+      function add(kind, hhmm, key, title, body, route) {
+        var m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ''));
+        if (!m) return;
+        var at = (+m[1]) * 60 + (+m[2]);
+        if (cur < at || cur - at > 180) return;
+        if (fired[kind] === key) return;
+        out.push({ kind: kind, key: key, title: title, body: body, route: route, at: at });
+      }
+      add('plan', r.plan, today, T('تخطيط اليوم'), T('خمس دقايق ترتّب بيهم يومك قبل ما يبدأ.'), '/day');
+      add('review', r.review, today, T('مراجعة اليوم'), T('اقفل يومك بخمس أسئلة قصيرة.'), '/review');
+      if (now.getDay() === ws) add('week', r.week, weekKey, T('مراجعة الأسبوع'), T('راجع أسبوعك وحدد هدف الأسبوع الجاي.'), '/week');
+      return out;
+    },
+    fireGeneral: function (g) {
+      var title = g.title, body = g.body;
+      if (Reminders.canNotify() && navigator.serviceWorker && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready.then(function (reg) {
+          try { reg.showNotification(title, { body: body, tag: 'gen-' + g.kind, icon: './icon-512.png', badge: './favicon-32.png', dir: 'rtl', lang: 'ar', data: { route: g.route } }); } catch (e) { }
+        }).catch(function () { });
+      }
+      if (!document.hidden) {
+        var root = document.getElementById('toast-root') || document.body;
+        var el = document.createElement('div');
+        el.className = 'rem-banner';
+        el.innerHTML = '<div class="rem-banner-head">' + ico('bell', 16) + '<b>' + esc(title) + '</b></div>' +
+          '<div class="tiny dim" style="margin-top:2px">' + esc(body) + '</div>' +
+          '<div class="row" style="margin-top:8px;gap:8px">' +
+          '<button class="btn sm primary" data-act="go" data-to="' + g.route + '">' + esc(T('افتح')) + '</button>' +
+          '<button class="btn sm ghost" data-act="rem-dismiss">' + esc(T('تم')) + '</button></div>';
+        el.querySelector('[data-act="rem-dismiss"]').addEventListener('click', function () { el.remove(); });
+        el.querySelector('[data-act="go"]').addEventListener('click', function () { el.remove(); });
+        root.appendChild(el);
+        setTimeout(function () { if (el.parentNode) el.remove(); }, 45000);
+      }
+    },
     check: function () {
+      var r = (state.db.settings && state.db.settings.reminders) || {};
+      var g = Reminders.general();
+      if (g.length) {
+        r.fired = r.fired || {};
+        g.forEach(function (item) { Reminders.fireGeneral(item); r.fired[item.kind] = item.key; });
+        save();
+        if (App.render) App.render();
+      }
       var d = Reminders.due();
       if (!d.length) return;
       d.forEach(function (it) {
@@ -1210,6 +1261,16 @@
     }
   };
   App.reminders = Reminders;
+
+  App.actions = App.actions || {};
+  App.actions['rem-enabled'] = function () {
+    var r = (state.db.settings && state.db.settings.reminders) || {};
+    r.enabled = !r.enabled;
+    if (r.enabled) Reminders.ask();
+    state.db.settings.reminders = r;
+    save();
+    render();
+  };
 
   App.actions = App.actions || {};
   App.actions['theme-toggle'] = function () {

@@ -97,6 +97,7 @@
   /* ---------------- settings ---------------- */
   App.views.settings = function () {
     var db = state.db, p = db.profile;
+    var rem = (db.settings && db.settings.reminders) || { plan: '08:00', review: '21:30', week: '20:00', enabled: false };
     var bytes = 0;
     try { bytes = new Blob([JSON.stringify(db)]).size; } catch (e) { bytes = JSON.stringify(db).length; }
     var kb = (bytes / 1024).toFixed(1);
@@ -152,6 +153,21 @@
       '<div class="tiny dim" style="margin-bottom:8px">' + T('التطبيق بيحدّث نفسه: لو نزلت نسخة جديدة هيظهرلك شريط «فيه نسخة جديدة» وتحدّث بضغطة، وبياناتك مش بتتأثر.') + '</div>' +
       '<button class="btn danger" data-act="reset-data">' + ico('trash', 15) + T('مسح كل البيانات') + '</button>' +
       '<input type="file" id="import-file" accept="application/json,.json" style="display:none">' +
+      '</div>' +
+
+      '<div class="card"><div class="card-head"><div class="card-title">' + T('تذكيرات ثابتة') + '</div>' +
+      '<span class="card-sub">' + (rem.enabled ? T('مفعّلة') : T('مقفولة')) + '</span></div>' +
+      '<div class="small muted" style="margin-bottom:10px">' + T('تذكيرات يومية بمواعيد تظبطها إنت: تخطيط اليوم قبل ما تبدأ، ومراجعة اليوم في آخره، ومراجعة الأسبوع أول يوم في أسبوعك.') + '</div>' +
+      '<button class="btn ' + (rem.enabled ? 'danger' : 'primary') + ' sm" data-act="rem-enabled" style="margin-bottom:12px">' +
+      (rem.enabled ? T('قفل التذكيرات') : T('فعّل التذكيرات')) + '</button>' +
+      '<div class="grid g-3" style="gap:8px">' +
+      '<div class="field"><label>' + T('تخطيط اليوم') + '</label><input class="input" type="time" data-live="settings.reminders.plan" value="' + esc(rem.plan || '08:00') + '"></div>' +
+      '<div class="field"><label>' + T('مراجعة اليوم') + '</label><input class="input" type="time" data-live="settings.reminders.review" value="' + esc(rem.review || '21:30') + '"></div>' +
+      '<div class="field"><label>' + T('مراجعة الأسبوع') + '</label><input class="input" type="time" data-live="settings.reminders.week" value="' + esc(rem.week || '20:00') + '"></div>' +
+      '</div>' +
+      '<div class="tiny dim" style="margin-top:8px">' + esc(App.reminders.notifyState() === 'granted'
+        ? 'التذكيرات هتوصلك كإشعار على الموبايل، وكمان جوه التطبيق أول ما تفتحه.'
+        : 'الإشعارات مش مفعّلة، فهنبهك جوه التطبيق أول ما تفتحه. تقدر تسمح بالإشعارات من إعدادات الآيفون.') + '</div>' +
       '</div>' +
 
       '<div class="card"><div class="card-head"><div class="card-title">' + T('المظهر') + '</div>' +
