@@ -176,7 +176,7 @@
 
     return '<div class="page-head"><div><h1>' + T('التحليلات') + '</h1>' +
       '<div class="page-sub">' + T('كل رقم هنا محسوب من بياناتك') + '</div></div></div>' +
-      kpis +
+      kpis + motivationCard(db) +
       '<div class="grid g-2" style="margin-top:14px">' + dailyCard + weeklyCard + '</div>' +
       '<div class="grid g-2" style="margin-top:14px">' + monthlyCard + dsCard + '</div>' +
       '<div class="grid g-2" style="margin-top:14px">' + pvCard + wdCard + '</div>' +
@@ -218,6 +218,56 @@
           '<div class="tiny dim">' + App.fmtShort(w.date) + '</div></div>' +
           '<button class="icon-btn danger" data-act="' + delAct + '" data-id="' + w.id + '">' + ico('trash', 14) + '</button></div>';
       }).join('') : emptyCard('sparkle', emptyTitle, emptySub)) +
+      '</div>';
+  }
+
+
+  /* ---------------- motivation: message from real data + verified videos ---------------- */
+  var VIDEOS = [
+    { id: 'AbPM7kVnsXY', ch: 'تحفيز بالعربي', ar: 'مهما كنت متأخراً، ٣ دقايق كفيلة ترجّعك', en: 'However late you are, 3 minutes reset you' },
+    { id: 'Dd4Ts7bS9Ko', ch: 'شغف النجاح', ar: 'تحفيزي للنجاح: إزاي تحقق التغيير', en: 'Motivation for success: making change happen' },
+    { id: '68IcEa2BRC8', ch: 'Motiversity', ar: 'لا تستسلم — كوتش باين', en: 'NEVER GIVE UP — Coach Pain' },
+    { id: '1bumPyvzCyo', ch: 'MotivationHub', ar: 'خطاب أرنولد شوارزنيجر', en: 'Arnold Schwarzenegger speech' }
+  ];
+
+  function motivationLine(db) {
+    var today = L.todayKey(), ws = db.profile.weekStart;
+    var tasks = db.tasks || [];
+    var weeks = L.weekSeries(tasks, today, 2, ws);
+    var cur = weeks[weeks.length - 1] || { planned: 0, completion: 0 };
+    var prev = weeks[weeks.length - 2] || { planned: 0, completion: 0 };
+    var overdue = tasks.filter(function (t) { return L.isOpen(t) && t.date && t.date < today; }).length;
+    var streak = L.streak(tasks, { today: today, weekStart: ws, habits: db.habits || [], reviews: db.reviews || {} });
+    var deferred = tasks.filter(function (t) { return L.isOpen(t) && Number(t.deferCount) > 0; });
+    var worst = deferred.sort(function (a, b) { return (b.deferCount || 0) - (a.deferCount || 0); })[0];
+
+    if (!tasks.length) return { tone: 'dim', ar: 'لسه مفيش بيانات. سجّل مهمة واحدة النهاردة وابدأ — البداية أهم من الكمال.', en: 'No data yet. Log one task today and start.' };
+    if (overdue >= 3) return { tone: 'warn', ar: 'فيه ' + num(overdue) + ' مهام متراكمة. مش محتاج تلحق كل حاجة النهاردة — اختار أصغر واحدة وخلّصها، والباقي هيسهل بعدها.', en: overdue + ' overdue tasks. Pick the smallest one and finish it.' };
+    if (prev.planned >= 3 && cur.planned >= 3 && cur.completion <= prev.completion - 8) return { tone: 'warn', ar: 'التزامك نزل ' + num(Math.round(prev.completion - cur.completion)) + ' نقطة عن الأسبوع اللي فات. مش كارثة — يوم واحد منظّم بيرجّع الإيقاع.', en: 'Your follow-through dropped ' + Math.round(prev.completion - cur.completion) + ' points vs last week. One organised day brings it back.' };
+    if (prev.planned >= 3 && cur.planned >= 3 && cur.completion >= prev.completion + 8) return { tone: 'gold', ar: 'أحسن من الأسبوع اللي فات بـ ' + num(Math.round(cur.completion - prev.completion)) + ' نقطة. ده مش حظ، ده إيقاع — حافظ عليه.', en: 'Up ' + Math.round(cur.completion - prev.completion) + ' points on last week. Keep the rhythm.' };
+    if (worst && worst.deferCount >= 3) return { tone: 'warn', ar: '«' + worst.title + '» اتأجلت ' + num(worst.deferCount) + ' مرات. يا إما تقسّمها لحاجة أصغر، يا إما تشيلها من قائمتك — التأجيل المتكرر بيتعب أكتر من التنفيذ.', en: '"' + worst.title + '" has been deferred ' + worst.deferCount + ' times. Split it or drop it.' };
+    if (streak >= 3) return { tone: 'gold', ar: 'سلسلة ' + num(streak) + ' يوم ورا بعض. كمّل النهاردة كمان عشان السلسلة متتقطعش.', en: streak + ' day streak. Keep it alive today.' };
+    if (cur.planned && cur.completion >= 70) return { tone: 'gold', ar: 'خلّصت ' + num(Math.round(cur.completion)) + '% من مهام الأسبوع. تمام — راجع اللي فاضل وحدد أهم حاجة بكرة.', en: 'You finished ' + Math.round(cur.completion) + '% this week. Review what is left.' };
+    return { tone: 'dim', ar: 'اليوم صفحة جديدة. مهمة واحدة خلّصتها النهاردة أحسن من خطة كاملة مش هتتنفذ.', en: 'Today is a fresh page. One finished task beats a perfect plan.' };
+  }
+
+  function motivationCard(db) {
+    var m = motivationLine(db);
+    return '<div class="card motiv-card ' + (m.tone === 'gold' ? 'is-gold' : (m.tone === 'warn' ? 'is-warn' : '')) + '" style="margin-top:14px">' +
+      '<div class="card-head"><div class="card-title">' + esc(T('كلمة من بياناتك')) + '</div>' +
+      '<span class="card-sub">' + esc(T('مبنية على أداءك الفعلي')) + '</span></div>' +
+      '<div class="small" style="line-height:1.9">' + esc(lang() === 'en' ? m.en : m.ar) + '</div></div>';
+  }
+
+  function videosCard() {
+    return '<div class="card"><div class="card-head"><div class="card-title">' + esc(T('تحفيز')) + '</div>' +
+      '<span class="card-sub">' + esc(T('فيديوهات قصيرة تفتح على يوتيوب')) + '</span></div>' +
+      VIDEOS.map(function (v) {
+        return '<a class="vid-row" href="https://www.youtube.com/watch?v=' + v.id + '" target="_blank" rel="noopener noreferrer">' +
+          '<span class="vid-ico">' + ico('sparkle', 16) + '</span>' +
+          '<span class="vid-txt"><b>' + esc(lang() === 'en' ? v.en : v.ar) + '</b>' +
+          '<span class="tiny dim">' + esc(v.ch) + '</span></span></a>';
+      }).join('') +
       '</div>';
   }
 
@@ -280,7 +330,8 @@
       listCard(T('دفتر الإنجازات'), '', wins, 'win-input', 'win-add', 'win-del', T('اكتب إنجاز'), T('لسه مفيش إنجازات مسجلة'), T('أول إنجاز تكتبه هيبان هنا.')) +
       listCard(T('دروس مستفادة'), '', lessons, 'lesson-input', 'lesson-add', 'lesson-del', T('اكتب درس'), T('لسه مفيش دروس'), T('الدرس اللي مش مكتوب بيتكرر.')) +
       '</div></div>' +
-      '<div class="grid g-2" style="margin-top:14px">' + weekCard + monthCard + '</div>';
+      '<div class="grid g-2" style="margin-top:14px">' + weekCard + monthCard + '</div>' +
+      '<div style="margin-top:14px">' + videosCard() + '</div>';
   };
 
   /* ============================================================

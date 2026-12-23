@@ -969,3 +969,12 @@ html[data-theme="light"] .strip i { background: rgba(28, 26, 21, .10); }
 .more-tile-txt{display:flex;flex-direction:column;min-width:0;gap:2px}
 .more-tile-txt b{font-size:13px;font-weight:600}
 @media (max-width:380px){.more-tiles{grid-template-columns:1fr}}
+
+/* ---- motivation ---- */
+.motiv-card.is-gold{border-color:var(--gold)}
+.motiv-card.is-warn{border-color:rgba(220,140,60,.45)}
+.vid-row{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;text-decoration:none;color:inherit}
+.vid-row:active{transform:scale(.99)}
+.vid-ico{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--gold-soft);color:var(--gold);flex:0 0 auto}
+.vid-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.vid-txt b{font-size:13px;font-weight:600}
