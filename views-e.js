@@ -636,21 +636,37 @@
       ['النهاردة', 'أهم حاجة', 'متأخر', 'فاضل إيه', 'العادات', 'الالتزام'].map(function (x) {
         return '<button class="btn sm ghost" data-act="asst-quick" data-q="' + esc(x) + '">' + esc(x) + '</button>';
       }).join('') + '</div>' +
-      (last ? '<div class="divider"></div><div class="small" style="line-height:1.9">' + esc(last) + '</div>' : '') +
+      (state().ui.asstBusy ? '<div class="divider"></div><div class="small dim">' + esc(T('بيفكر…')) + '</div>' : '') +
+      (last ? '<div class="divider"></div><div class="small" style="line-height:1.9;white-space:pre-wrap">' + esc(last) + '</div>' : '') +
+      '<div class="tiny dim" style="margin-top:8px">' + esc(state().ui.asstSrc === 'ai' ? T('الرد ده من المساعد الذكي.') : T('بيجاوب من بياناتك المحلية على الجهاز.')) + '</div>' +
       '</div>';
   };
 
+  function runAsk(q) {
+    state().ui.asstQ = q;
+    var ui = state().ui;
+    if (!q || !String(q).trim()) { ui.asstLast = T('اكتب سؤالك الأول.'); ui.asstBusy = false; ui.asstSrc = 'local'; App.render(); return; }
+    if (App.ai.ready()) {
+      ui.asstBusy = true; ui.asstLast = ''; App.render();
+      App.ai.ask(q).then(function (txt) {
+        ui.asstBusy = false; ui.asstSrc = 'ai'; ui.asstLast = txt; App.render();
+      }).catch(function () {
+        ui.asstBusy = false; ui.asstSrc = 'local';
+        ui.asstLast = asstAnswer(q) + '\n' + T('(الموديل مش متاح دلوقتي — جاوبت من بياناتك المحلية بس.)');
+        App.render();
+      });
+      return;
+    }
+    ui.asstBusy = false;
+    ui.asstSrc = 'local';
+    ui.asstLast = asstAnswer(q) + (App.ai.cfg().enabled && App.ai.cfg().key ? '\n' + T('(مفيش نت — جاوبت من بياناتك المحلية بس.)') : '');
+    App.render();
+  }
+
   App.actions['asst-ask'] = function () {
     var el = document.getElementById('asst-q');
-    var q = el ? el.value : '';
-    state().ui.asstQ = q;
-    state().ui.asstLast = asstAnswer(q);
-    App.render();
+    runAsk(el ? el.value : '');
   };
-  App.actions['asst-quick'] = function (el) {
-    state().ui.asstQ = el.dataset.q || '';
-    state().ui.asstLast = asstAnswer(el.dataset.q || '');
-    App.render();
-  };
+  App.actions['asst-quick'] = function (el) { runAsk(el.dataset.q || ''); };
 
 })();

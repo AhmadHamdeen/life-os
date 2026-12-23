@@ -9,7 +9,7 @@
   var App = window.App = {};
   var KEY = 'lifeos.v1';
   var SCHEMA = 4;                 // bump when the data shape changes
-  var APP_VERSION = '2.7.0';      // shown in Settings, must match sw.js VERSION
+  var APP_VERSION = '2.8.0';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -491,7 +491,7 @@
         name: name || '', lang: 'ar', createdAt: isoNow(),
         passcode: null, onboarded: false, weekStart: 6
       },
-      settings: { dayStart: '08:00', dayEnd: '22:00', reminders: { plan: '08:00', review: '21:30', enabled: false } },
+      settings: { dayStart: '08:00', dayEnd: '22:00', reminders: { plan: '08:00', review: '21:30', enabled: false }, ai: { enabled: false, key: '', model: 'gemini-2.5-flash' } },
       tasks: [], weeks: {}, months: {}, reviews: {}, habits: [], goals: [],
       wins: [], lessons: [], reflect: {},
       meta: { lastOpen: isoNow(), created: isoNow(), today: today }
@@ -760,6 +760,8 @@
       '</div></header>' +
       '<main class="main"><div class="wrap">' + view + '</div></main>' +
       '</div>' +
+      (state.route.name === 'assistant' ? '' :
+        '<button class="fab-assist" data-act="go" data-to="/assistant" aria-label="' + esc(T('المساعد')) + '" title="' + esc(T('المساعد')) + '">' + ico('sparkle', 22) + '</button>') +
       '<nav class="tabbar">' + tabs + '</nav>' +
       '</div>';
   }
@@ -1144,6 +1146,74 @@
     Reminders.start();
   };
 
+
+
+  /* ---------------- optional AI assistant (off by default) ---------------- */
+  var AI = {
+    cfg: function () {
+      var c = (state.db.settings && state.db.settings.ai) || {};
+      return { enabled: !!c.enabled, key: String(c.key || '').trim(), model: String(c.model || 'gemini-2.5-flash') };
+    },
+    ready: function () {
+      var c = AI.cfg();
+      return c.enabled && !!c.key && navigator.onLine !== false;
+    },
+    // exactly what leaves the device when AI is on: counts + short titles, never notes or backups
+    summary: function () {
+      var db = state.db, today = L.todayKey(), ws = db.profile.weekStart;
+      var tasks = db.tasks || [], open = tasks.filter(L.isOpen);
+      var todays = tasks.filter(function (t) { return t.date === today; });
+      var overdue = open.filter(function (t) { return t.date && t.date < today; });
+      var w = L.weekSeries(tasks, today, 1, ws)[0] || { planned: 0, done: 0, completion: 0 };
+      var sc = L.discipline(tasks, today, { today: today, weekStart: ws, habits: db.habits || [], review: (db.reviews || {})[today] || null });
+      var habits = (db.habits || []).filter(function (h) { return h && !h.archived; }).slice(0, 6).map(function (h) {
+        return { title: h.title, consistency: L.habitConsistency(h, today, ws, 4) };
+      });
+      var deferred = open.filter(function (t) { return Number(t.deferCount) > 0; })
+        .sort(function (a, b) { return (b.deferCount || 0) - (a.deferCount || 0); }).slice(0, 5)
+        .map(function (t) { return { title: t.title, times: Number(t.deferCount) || 0 }; });
+      return {
+        today: today,
+        tasksToday: todays.length,
+        doneToday: todays.filter(function (t) { return t.status === 'done'; }).length,
+        openTasks: open.length,
+        overdue: overdue.length,
+        week: { planned: w.planned, done: w.done, completion: Math.round(w.completion || 0) },
+        disciplineScore: Math.round(sc && sc.score != null ? sc.score : 0),
+        habits: habits,
+        mostDeferred: deferred,
+        topOpen: open.filter(function (t) { return t.priority === 'critical' || t.priority === 'high'; })
+          .slice(0, 3).map(function (t) { return t.title; }),
+        remindersSoon: App.reminders.upcoming(1).slice(0, 3).map(function (it) { return { title: it.task.title, at: it.task.reminder.at }; })
+      };
+    },
+    ask: function (question) {
+      var c = AI.cfg();
+      var data = AI.summary();
+      var prompt = 'أنت مدرب إنتاجية عملي بيقرا بيانات شخص عربي. ردك بالعربي المصري، قصير (٣-٥ جمل)، ' +
+        'وبناء على الأرقام اللي تحت بس، من غير اختراع أرقام. لو البيانات مش كفاية قول كده.\n\n' +
+        'بيانات المستخدم (JSON):\n' + JSON.stringify(data) + '\n\nسؤاله: ' + question;
+      var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(c.model) +
+        ':generateContent?key=' + encodeURIComponent(c.key);
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.6, maxOutputTokens: 400 }
+        })
+      }).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).then(function (j) {
+        var cand = (j.candidates && j.candidates[0]) || null;
+        var txt = cand && cand.content && cand.content.parts && cand.content.parts[0] && cand.content.parts[0].text;
+        if (!txt) throw new Error('empty');
+        return String(txt).trim();
+      });
+    }
+  };
+  App.ai = AI;
 
   /* ---------------- task reminders ---------------- */
   var REM_LEADS = [0, 10, 30, 60, 1440];

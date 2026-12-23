@@ -98,6 +98,7 @@
   App.views.settings = function () {
     var db = state.db, p = db.profile;
     var rem = (db.settings && db.settings.reminders) || { plan: '08:00', review: '21:30', week: '20:00', enabled: false };
+    var ai = App.ai.cfg();
     var bytes = 0;
     try { bytes = new Blob([JSON.stringify(db)]).size; } catch (e) { bytes = JSON.stringify(db).length; }
     var kb = (bytes / 1024).toFixed(1);
@@ -153,6 +154,21 @@
       '<div class="tiny dim" style="margin-bottom:8px">' + T('التطبيق بيحدّث نفسه: لو نزلت نسخة جديدة هيظهرلك شريط «فيه نسخة جديدة» وتحدّث بضغطة، وبياناتك مش بتتأثر.') + '</div>' +
       '<button class="btn danger" data-act="reset-data">' + ico('trash', 15) + T('مسح كل البيانات') + '</button>' +
       '<input type="file" id="import-file" accept="application/json,.json" style="display:none">' +
+      '</div>' +
+
+      '<div class="card"><div class="card-head"><div class="card-title">' + T('المساعد الذكي (اختياري)') + '</div>' +
+      '<span class="card-sub">' + (ai.enabled && ai.key ? T('مفعّل') : T('مقفول')) + '</span></div>' +
+      '<div class="small muted" style="margin-bottom:10px">' + T('لو فعّلته وحطيت مفتاح Google AI Studio، أسئلتك هتتبعت للموديل ويرجعلك نصيحة مبنية على ملخص بياناتك. المفتاح بيتحفظ على جهازك بس. لو المفتاح مش موجود أو النت قطع، المساعد بيرجع يجاوب من بياناتك المحلية.') + '</div>' +
+      '<div class="field" style="margin-bottom:10px"><label>' + T('مفتاح Google AI Studio') + '</label>' +
+      '<input class="input" type="password" autocomplete="off" id="ai-key" value="' + esc(ai.key || '') + '" placeholder="' + esc(T('الصق المفتاح هنا')) + '"></div>' +
+      '<div class="field" style="margin-bottom:10px"><label>' + T('الموديل') + '</label>' +
+      '<input class="input" id="ai-model" value="' + esc(ai.model || 'gemini-2.5-flash') + '"></div>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+      '<button class="btn ' + (ai.enabled ? 'danger' : 'primary') + ' sm" data-act="ai-toggle">' + (ai.enabled ? T('اقفل المساعد الذكي') : T('فعّل المساعد الذكي')) + '</button>' +
+      '<button class="btn sm" data-act="ai-save">' + T('حفظ المفتاح') + '</button>' +
+      '<button class="btn sm ghost" data-act="ai-clear">' + T('مسح المفتاح') + '</button>' +
+      '</div>' +
+      '<div class="tiny dim" style="margin-top:8px">' + esc(T('اللي بيتبعت مع السؤال: عدد مهام النهاردة والمكتمل والمتأخر، نسبة الأسبوع، سكور الالتزام، انتظام العادات، عناوين أهم ٣ مهام، والمهام اللي بتتأجل — من غير ملاحظاتك ولا نسختك الاحتياطية.')) + '</div>' +
       '</div>' +
 
       '<div class="card"><div class="card-head"><div class="card-title">' + T('تذكيرات ثابتة') + '</div>' +
@@ -597,7 +613,10 @@
   A['export-json'] = function () {
     var db = state.db;
     var name = 'life-os-backup-' + L.todayKey() + '.json';
-    download(name, JSON.stringify(db, null, 2), 'application/json');
+    // the optional AI key never leaves this device: keep it out of the backup file
+    var copy = JSON.parse(JSON.stringify(db));
+    if (copy.settings && copy.settings.ai) { copy.settings.ai = { enabled: false, key: '', model: copy.settings.ai.model || 'gemini-2.5-flash' }; }
+    download(name, JSON.stringify(copy, null, 2), 'application/json');
     db.meta = db.meta || {};
     db.meta.lastBackup = App.isoNow();
     App.save({ silent: true });
@@ -746,4 +765,27 @@
   });
 
   /* boot moved to views-d.js (last script) */
+
+  App.actions['ai-toggle'] = function () {
+    var c = state.db.settings.ai || (state.db.settings.ai = {});
+    c.enabled = !c.enabled;
+    App.save(); App.render();
+    App.toast(c.enabled ? T('المساعد الذكي اتفعّل') : T('المساعد الذكي اتقفل'));
+  };
+  App.actions['ai-save'] = function () {
+    var c = state.db.settings.ai || (state.db.settings.ai = {});
+    var k = document.getElementById('ai-key');
+    var m = document.getElementById('ai-model');
+    c.key = k ? k.value.trim() : '';
+    c.model = (m && m.value.trim()) || 'gemini-2.5-flash';
+    App.save(); App.render();
+    App.toast(c.key ? T('المفتاح اتحفظ على جهازك') : T('مفيش مفتاح'));
+  };
+  App.actions['ai-clear'] = function () {
+    var c = state.db.settings.ai || (state.db.settings.ai = {});
+    c.key = ''; c.enabled = false;
+    App.save(); App.render();
+    App.toast(T('المفتاح اتمسح'));
+  };
+
 })();

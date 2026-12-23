@@ -978,3 +978,12 @@ html[data-theme="light"] .strip i { background: rgba(28, 26, 21, .10); }
 .vid-ico{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--gold-soft);color:var(--gold);flex:0 0 auto}
 .vid-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
 .vid-txt b{font-size:13px;font-weight:600}
+
+/* ---- floating assistant button ---- */
+.fab-assist{position:fixed;inset-inline-start:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);z-index:60;
+  width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(160deg,#E8B14A,#8A5E14);color:#141110;border:none;cursor:pointer;
+  box-shadow:0 8px 22px rgba(0,0,0,.35), 0 0 0 1px rgba(232,177,74,.35)}
+.fab-assist:active{transform:scale(.95)}
+@media (min-width:861px){.fab-assist{inset-inline-start:auto;inset-inline-end:22px;bottom:22px;width:52px;height:52px}}
+@media (max-width:860px){.fab-assist{bottom:calc(env(safe-area-inset-bottom,0px) + 78px)}}
