@@ -196,7 +196,7 @@
       }).join('') + '</div>' +
       '<input type="hidden" name="cadence" value="' + esc(hab.cadence) + '"></div>' +
       '<div class="field"><label>' + T('عدد المرات في الفترة') + '</label>' +
-      '<input class="input" type="number" min="1" max="31" name="target" value="' + esc(L.habitTarget(hab)) + '"></div>' +
+      '<input class="input" type="text" inputmode="numeric" data-num="int" min="1" max="31" name="target" value="' + esc(L.habitTarget(hab)) + '"></div>' +
       '<div class="field"><label>' + T('الهدف') + '</label>' +
       '<div class="small dim" style="padding-top:8px">' + esc(targetText(hab)) + '</div></div>' +
       '</div>' +
@@ -211,7 +211,7 @@
       var data = {
         title: String(fd.get('title') || '').trim(),
         cadence: fd.get('cadence') || 'daily',
-        target: Math.max(1, Number(fd.get('target')) || 1)
+        target: Math.max(1, App.toNum(fd.get('target')) || 1)
       };
       if (!data.title) return;
       state.db.habits = state.db.habits || [];
@@ -259,7 +259,7 @@
       '<div class="field"><label>' + T('التاريخ المستهدف') + '</label>' +
       '<input class="input" type="date" name="targetDate" value="' + esc(goal.targetDate || '') + '"></div>' +
       '<div class="field full"><label>' + T('نسبة التقدم اليدوية (لو مفيش مراحل أو مهام مرتبطة)') + '</label>' +
-      '<input class="input" type="number" min="0" max="100" name="manualProgress" value="' + esc(Number(goal.manualProgress) || 0) + '"></div>' +
+      '<input class="input" type="text" inputmode="numeric" data-num="int" min="0" max="100" name="manualProgress" value="' + esc(Number(goal.manualProgress) || 0) + '"></div>' +
       '<div class="field full"><label>' + T('المراحل') + '</label><div id="ms-list">' + ms + '</div>' +
       '<button type="button" class="btn sm ghost" data-act="lg-ms-row-add" style="align-self:flex-start">' + ico('plus', 14) + T('إضافة مرحلة') + '</button></div>' +
       '</div>' +
@@ -284,7 +284,7 @@
         measure: String(fd.get('measure') || ''),
         startDate: fd.get('startDate') || '',
         targetDate: fd.get('targetDate') || '',
-        manualProgress: Math.max(0, Math.min(100, Number(fd.get('manualProgress')) || 0)),
+        manualProgress: Math.max(0, Math.min(100, App.toNum(fd.get('manualProgress')))),
         milestones: milestones,
         updatedAt: App.isoNow()
       };

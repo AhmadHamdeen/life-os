@@ -248,8 +248,8 @@
       }, t.status) + '</select></div>' +
       '<div class="field"><label>' + T('البداية') + '</label><input class="input" type="time" name="start" value="' + esc(t.start || '') + '"></div>' +
       '<div class="field"><label>' + T('النهاية') + '</label><input class="input" type="time" name="end" value="' + esc(t.end || '') + '"></div>' +
-      '<div class="field"><label>' + T('المدة المتوقعة (دقيقة)') + '</label><input class="input" type="number" min="0" step="5" name="estimateMin" value="' + esc(t.estimateMin || '') + '"></div>' +
-      '<div class="field"><label>' + T('الوقت الفعلي (دقيقة)') + '</label><input class="input" type="number" min="0" step="5" name="actualMin" value="' + esc(t.actualMin || '') + '"></div>' +
+      '<div class="field"><label>' + T('المدة المتوقعة (دقيقة)') + '</label><input class="input" type="text" inputmode="numeric" data-num="int" min="0" step="5" name="estimateMin" value="' + esc(t.estimateMin || '') + '"></div>' +
+      '<div class="field"><label>' + T('الوقت الفعلي (دقيقة)') + '</label><input class="input" type="text" inputmode="numeric" data-num="int" min="0" step="5" name="actualMin" value="' + esc(t.actualMin || '') + '"></div>' +
       '<div class="field"><label>' + T('الموعد النهائي') + '</label><input class="input" type="date" name="deadline" value="' + esc(t.deadline || '') + '"></div>' +
       (goals.length ? '<div class="field"><label>' + T('مرتبط بهدف الشهر') + '</label><select class="input" name="goalId">' +
         '<option value="">' + T('بدون') + '</option>' + goals.map(function (g) {
@@ -270,7 +270,7 @@
         var sel = (o[0] === '-1') ? (REM_LEAD_CUSTOM(t) ? ' selected' : '') : (cur === Number(o[0]) ? ' selected' : '');
         return '<option value="' + o[0] + '"' + sel + '>' + T(o[1]) + '</option>';
       }).join('') + '</select></div>' +
-      '<div class="field"><label>' + T('دقايق مخصصة') + '</label><input class="input" type="number" min="0" step="5" name="remCustom" value="' + esc(REM_LEAD_CUSTOM(t) ? String(t.reminder.lead) : '') + '"></div>' +
+      '<div class="field"><label>' + T('دقايق مخصصة') + '</label><input class="input" type="text" inputmode="numeric" data-num="int" min="0" step="5" name="remCustom" value="' + esc(REM_LEAD_CUSTOM(t) ? String(t.reminder.lead) : '') + '"></div>' +
       '</div>' +
       '<div class="tiny dim" style="margin-top:6px">' + esc(REM_HINT()) + '</div>' +
       '</div>' +
@@ -313,8 +313,8 @@
       status: fd.get('status') || 'todo',
       start: fd.get('start') || '',
       end: fd.get('end') || '',
-      estimateMin: Number(fd.get('estimateMin')) || 0,
-      actualMin: Number(fd.get('actualMin')) || 0,
+      estimateMin: App.toNum(fd.get('estimateMin')),
+      actualMin: App.toNum(fd.get('actualMin')),
       deadline: fd.get('deadline') || '',
       notes: String(fd.get('notes') || ''),
       goalId: fd.get('goalId') || '',
@@ -324,7 +324,7 @@
     };
     var remOn = !!(form.querySelector('[name="remOn"]') || {}).checked;
     var leadSel = Number((form.querySelector('[name="remLead"]') || {}).value);
-    var lead = leadSel === -1 ? Math.max(0, Number((form.querySelector('[name="remCustom"]') || {}).value) || 0) : (leadSel || 0);
+    var lead = leadSel === -1 ? Math.max(0, App.toNum((form.querySelector('[name="remCustom"]') || {}).value)) : (leadSel || 0);
     var remAt = String(fd.get('remAt') || '');
     var prev = original && original.reminder;
     var same = remOn && prev && prev.at === remAt && (Number(prev.lead) || 0) === lead && original.date === data.date;

@@ -9,7 +9,7 @@
   var App = window.App = {};
   var KEY = 'lifeos.v1';
   var SCHEMA = 4;                 // bump when the data shape changes
-  var APP_VERSION = '2.6.0';      // shown in Settings, must match sw.js VERSION
+  var APP_VERSION = '2.6.1';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -22,6 +22,27 @@
   function pad2(n) { return String(n).padStart(2, '0'); }
   function isoNow() { return new Date().toISOString(); }
   function nowMin() { return L.minutesOfDay(new Date()); }
+
+
+  /* ---------------- arabic/persian digits ---------------- */
+  var DIGIT_MAP = {
+    '\u0660': '0', '\u0661': '1', '\u0662': '2', '\u0663': '3', '\u0664': '4',
+    '\u0665': '5', '\u0666': '6', '\u0667': '7', '\u0668': '8', '\u0669': '9',
+    '\u06F0': '0', '\u06F1': '1', '\u06F2': '2', '\u06F3': '3', '\u06F4': '4',
+    '\u06F5': '5', '\u06F6': '6', '\u06F7': '7', '\u06F8': '8', '\u06F9': '9',
+    '\u066B': '.', '\u066C': ','
+  };
+  function toDigits(v) {
+    return String(v == null ? '' : v).replace(/[\u0660-\u0669\u06F0-\u06F9\u066B\u066C]/g, function (c) {
+      return DIGIT_MAP[c] || c;
+    });
+  }
+  function toNum(v) {
+    var s = toDigits(v).replace(/[^0-9.\-]/g, '');
+    var n = parseFloat(s);
+    return isNaN(n) ? 0 : n;
+  }
+  App.toDigits = toDigits; App.toNum = toNum;
 
   /* ---------------- i18n ---------------- */
   var EN = {
@@ -1013,6 +1034,18 @@
 
   /* live-bound inputs: write straight into the db, no re-render */
   function bindLive() {
+    var NUM_SEL = 'input[type="number"],input[inputmode="numeric"],input[inputmode="decimal"],input[data-num]';
+    function fixDigits(el) {
+      if (!el || !el.matches || !el.matches(NUM_SEL)) return;
+      var conv = toDigits(el.value);
+      if (conv === el.value) return;
+      var pos = el.selectionStart;
+      el.value = conv;
+      try { el.setSelectionRange(pos, pos); } catch (err) { }
+    }
+    document.addEventListener('input', function (e) { fixDigits(e.target); }, true);
+    document.addEventListener('change', function (e) { fixDigits(e.target); }, true);
+    document.addEventListener('blur', function (e) { fixDigits(e.target); }, true);
     document.addEventListener('input', function (e) {
       var el = e.target.closest('[data-live]');
       if (!el) return;

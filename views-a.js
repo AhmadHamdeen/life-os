@@ -368,7 +368,7 @@
       '<div class="card tight" style="margin-bottom:12px"><div class="row" style="gap:8px">' +
       '<div class="seg">' + seg + '</div>' +
       '<div style="flex:1;min-width:140px;position:relative">' +
-      '<input class="input" id="task-q" placeholder="' + esc(T('بحث')) + '" value="' + esc(ui.taskQuery) + '" data-act="task-query" style="padding-inline-start:34px">' +
+      '<input class="input" id="task-q" data-num="digits" placeholder="' + esc(T('بحث')) + '" value="' + esc(ui.taskQuery) + '" data-act="task-query" style="padding-inline-start:34px">' +
       '<span style="position:absolute;inset-inline-start:11px;top:9px;color:var(--ink-3)">' + ico('search', 15) + '</span></div>' +
       '</div></div>' + body;
   };
