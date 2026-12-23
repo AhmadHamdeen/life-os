@@ -263,6 +263,16 @@
     "اللي في الملف ← اللي عندك دلوقتي": "In the file, then what you have now",
     "الاستعادة هتستبدل كل البيانات الحالية. البيانات الحالية بتتحفظ نسخة داخل المتصفح قبل الاستبدال.": "Restoring replaces all current data. The current data is kept as a copy inside the browser before the swap.",
     "استعادة": "Restore",
+    "المظهر": "Appearance",
+    "تبديل المظهر": "Switch appearance",
+    "الوضع الفاتح": "Light mode",
+    "الوضع الداكن": "Dark mode",
+    "تلقائي": "Auto",
+    "داكن": "Dark",
+    "فاتح": "Light",
+    "بيتحفظ على الجهاز": "Saved on this device",
+    "«تلقائي» بيمشي على إعداد الآيفون. الاختيار اليدوي بيتحفظ ويفضل زي ما هو.": "Auto follows your iPhone setting. A manual choice is saved and stays.",
+    "المظهر بيتحفظ على الجهاز ده ويفضل زي ما اختار.": "The appearance is saved on this device and stays as chosen.",
   };
 
   var lang = 'ar';
@@ -333,7 +343,9 @@
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
     flame: '<path d="M12 3c3 4 5 5.5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-5 .5 1 1.5 1.5 1.5 1.5S12 6 12 3z"/>',
-    shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'
+    shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+    sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
+    moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>'
   };
   function ico(name, size) {
     var s = size || 18;
@@ -479,6 +491,51 @@
   App.version = APP_VERSION;
   App.schema = SCHEMA;
 
+  /* ---------------- theme ---------------- */
+  var THEME_KEY = 'lifeos.theme';
+  function themeChoice() {
+    try {
+      var v = localStorage.getItem(THEME_KEY);
+      return (v === 'light' || v === 'dark') ? v : 'auto';
+    } catch (e) { return 'auto'; }
+  }
+  function systemTheme() {
+    try {
+      return (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+    } catch (e) { return 'dark'; }
+  }
+  function resolvedTheme() { var c = themeChoice(); return c === 'auto' ? systemTheme() : c; }
+  function applyTheme() {
+    var t = resolvedTheme();
+    document.documentElement.setAttribute('data-theme', t);
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', t === 'light' ? '#f6f2e9' : '#08090b');
+    return t;
+  }
+  App.theme = {
+    choice: themeChoice,
+    current: resolvedTheme,
+    apply: applyTheme,
+    set: function (c) {
+      try {
+        if (c === 'auto') localStorage.removeItem(THEME_KEY);
+        else localStorage.setItem(THEME_KEY, c);
+      } catch (e) {}
+      applyTheme();
+      if (App.render) App.render();
+    }
+  };
+  try {
+    if (window.matchMedia) {
+      var mqLight = window.matchMedia('(prefers-color-scheme: light)');
+      var onSchemeChange = function () {
+        if (themeChoice() === 'auto') { applyTheme(); if (App.render) App.render(); }
+      };
+      if (mqLight.addEventListener) mqLight.addEventListener('change', onSchemeChange);
+      else if (mqLight.addListener) mqLight.addListener(onSchemeChange);
+    }
+  } catch (e) {}
+
   /* ---------------- router ---------------- */
   var ROUTES = ['dashboard', 'tasks', 'day', 'week', 'month', 'review', 'settings', 'habits', 'goals'];
 
@@ -506,6 +563,7 @@
   App.render = render;
 
   function applyLang() {
+    applyTheme();
     lang = (state.db && state.db.profile && state.db.profile.lang === 'en') ? 'en' : 'ar';
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
@@ -561,6 +619,7 @@
       '<div class="side-user"><div class="avatar">' + esc(initials) + '</div>' +
       '<div style="min-width:0"><div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.name || '—') + '</div>' +
       '<div class="tiny dim" id="save-flag">' + T('تم الحفظ') + '</div></div></div>' +
+      '<button class="nav-item" data-act="theme-toggle">' + ico(resolvedTheme() === 'dark' ? 'sun' : 'moon') + '<span>' + (resolvedTheme() === 'dark' ? T('الوضع الفاتح') : T('الوضع الداكن')) + '</span></button>' +
       '<button class="nav-item" data-act="lang-toggle">' + ico('globe') + '<span>' + (lang === 'ar' ? 'English' : 'العربية') + '</span></button>' +
       (p.passcode ? '<button class="nav-item" data-act="lock-now">' + ico('lock') + '<span>' + T('قفل الآن') + '</span></button>' : '') +
       '</div></aside>' +
@@ -568,6 +627,7 @@
       '<header class="topbar"><div class="row" style="gap:9px"><img class="brand-mark" src="brand-mark.png" alt="AH" width="34" height="34">' +
       '<div class="tb-title">MY LIFE OS</div></div>' +
       '<div class="row" style="gap:4px">' +
+      '<button class="icon-btn" data-act="theme-toggle" title="' + T('تبديل المظهر') + '">' + ico(resolvedTheme() === 'dark' ? 'sun' : 'moon') + '</button>' +
       '<button class="icon-btn" data-act="lang-toggle" title="Language">' + ico('globe') + '</button>' +
       (p.passcode ? '<button class="icon-btn" data-act="lock-now">' + ico('lock') + '</button>' : '') +
       '</div></header>' +
@@ -621,9 +681,8 @@
     var cap = opts.cap ? '<div class="ring-cap">' + esc(opts.cap) + '</div>' : '';
     return '<div class="ring-wrap" style="width:' + size + 'px;height:' + size + 'px">' +
       '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" style="transform:rotate(-90deg)">' +
-      '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="' + stroke + '"/>' +
-      (v > 0 ? '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="url(#goldGrad)" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + dash + ' ' + (c - dash) + '"/>' : '') +
-      '<defs><linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2c07d"/><stop offset="1" stop-color="#c79a45"/></linearGradient></defs>' +
+      '<circle class="ring-track" cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke-width="' + stroke + '"/>' +
+      (v > 0 ? '<circle class="ring-fill" cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + dash + ' ' + (c - dash) + '"/>' : '') +
       '</svg>' +
       '<div class="ring-center"><div><div class="ring-big num">' + esc(label) + '</div>' + cap + '</div></div>' +
       '</div>';
@@ -640,7 +699,7 @@
       var bh = Math.max(2, Math.round((d.value / max) * (h - 16)));
       var x = i * (bw + gap);
       var y = h - bh;
-      return '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="3" fill="' + (d.hot ? '#d9b26a' : 'rgba(217,178,106,.32)') + '"></rect>' +
+      return '<rect class="bar' + (d.hot ? ' hot' : '') + (d.done ? ' done' : '') + (d.late ? ' late' : '') + '" x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="3"></rect>' +
         (d.label ? '<text x="' + (x + bw / 2) + '" y="' + (h + 10) + '" text-anchor="middle">' + esc(d.label) + '</text>' : '');
     }).join('');
     return '<svg class="chart" viewBox="0 0 ' + w + ' ' + (h + 14) + '" preserveAspectRatio="none" style="height:' + (h + 14) + 'px">' + barsHTML + '</svg>';
@@ -936,5 +995,11 @@
   };
 
   App.actions = App.actions || {};
+  App.actions['theme-toggle'] = function () {
+    App.theme.set(resolvedTheme() === 'dark' ? 'light' : 'dark');
+  };
+  App.actions['theme-set'] = function (el) {
+    App.theme.set((el && el.dataset && el.dataset.val) || 'auto');
+  };
   App.views = App.views || {};
 })();

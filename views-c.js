@@ -154,6 +154,14 @@
       '<input type="file" id="import-file" accept="application/json,.json" style="display:none">' +
       '</div>' +
 
+      '<div class="card"><div class="card-head"><div class="card-title">' + T('المظهر') + '</div>' +
+      '<span class="card-sub">' + T('بيتحفظ على الجهاز') + '</span></div>' +
+      '<div class="seg"><button data-act="theme-set" data-val="auto" class="' + (App.theme.choice() === 'auto' ? 'is-on' : '') + '">' + T('تلقائي') + '</button>' +
+      '<button data-act="theme-set" data-val="dark" class="' + (App.theme.choice() === 'dark' ? 'is-on' : '') + '">' + T('داكن') + '</button>' +
+      '<button data-act="theme-set" data-val="light" class="' + (App.theme.choice() === 'light' ? 'is-on' : '') + '">' + T('فاتح') + '</button></div>' +
+      '<div class="tiny dim" style="margin-top:10px;line-height:1.9">' + T('«تلقائي» بيمشي على إعداد الآيفون. الاختيار اليدوي بيتحفظ ويفضل زي ما هو.') + '</div>' +
+      '</div>' +
+
       '<div class="card"><div class="card-head"><div class="card-title">' + T('حول') + '</div>' +
       '<span class="card-sub">v1 · ' + T('المرحلة الأولى') + '</span></div>' +
       '<div class="small muted" style="line-height:1.9">' + T('MY LIFE OS نسخة أولى شغالة على جهازك: مهام، تخطيط يومي وأسبوعي وشهري، أهداف شهرية، سكور التزام، ومراجعات.') + '</div>' +
