@@ -8,8 +8,8 @@
   var L = window.LOS;
   var App = window.App = {};
   var KEY = 'lifeos.v1';
-  var SCHEMA = 3;                 // bump when the data shape changes
-  var APP_VERSION = '2.3.0';      // shown in Settings, must match sw.js VERSION
+  var SCHEMA = 4;                 // bump when the data shape changes
+  var APP_VERSION = '2.4.0';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -102,7 +102,7 @@
     'الخطة الشهرية': 'Monthly planner', 'قائمة المهام': 'Task list',
     'مهام متأخرة': 'Overdue tasks', 'مهام الأسبوع': 'This week',
     'ملاحظة سريعة': 'Quick note', 'أضف': 'Add', 'إضافة للمخطط': 'Add to planner',
-    "MY LIFE OS نسخة أولى شغالة على جهازك: مهام، تخطيط يومي وأسبوعي وشهري، أهداف شهرية، سكور التزام، ومراجعات.": "MY LIFE OS v1 runs on this device: tasks, daily, weekly and monthly planning, monthly goals, a discipline score and reviews.",
+    "LifeMax نسخة أولى شغالة على جهازك: مهام، تخطيط يومي وأسبوعي وشهري، أهداف شهرية، سكور التزام، ومراجعات.": "LifeMax v1 runs on this device: tasks, daily, weekly and monthly planning, monthly goals, a discipline score and reviews.",
     "آخر ٧ أيام": "Last 7 days",
     "إجمالي": "Total",
     "إنجاز": "Achievement",
@@ -441,7 +441,8 @@
     sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
     moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
     doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
-    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>'
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>'
   };
   function ico(name, size) {
     var s = size || 18;
@@ -716,7 +717,7 @@
     return '' +
       '<div class="app">' +
       '<aside class="side">' +
-      '<div class="brand"><img class="brand-mark" src="brand-mark.png" alt="AH" width="42" height="42"><div><div class="brand-name">MY LIFE OS</div>' +
+      '<div class="brand"><img class="brand-mark" src="brand-mark.png" alt="LifeMax" width="42" height="42"><div><div class="brand-name">LifeMax</div>' +
       '<div class="brand-sub">' + T('بيانات محفوظة على جهازك') + '</div></div></div>' +
       '<nav class="nav">' + nav + '</nav>' +
       '<div class="nav-spacer"></div>' +
@@ -729,8 +730,8 @@
       (p.passcode ? '<button class="nav-item" data-act="lock-now">' + ico('lock') + '<span>' + T('قفل الآن') + '</span></button>' : '') +
       '</div></aside>' +
       '<div>' +
-      '<header class="topbar"><div class="row" style="gap:9px"><img class="brand-mark" src="brand-mark.png" alt="AH" width="34" height="34">' +
-      '<div class="tb-title">MY LIFE OS</div></div>' +
+      '<header class="topbar"><div class="brand-stack"><img class="brand-mark" src="brand-mark.png" alt="LifeMax" width="30" height="30">' +
+      '<div class="tb-title">LifeMax</div></div>' +
       '<div class="row" style="gap:4px">' +
       '<button class="icon-btn" data-act="theme-toggle" title="' + T('تبديل المظهر') + '">' + ico(resolvedTheme() === 'dark' ? 'sun' : 'moon') + '</button>' +
       '<button class="icon-btn" data-act="lang-toggle" title="Language">' + ico('globe') + '</button>' +
@@ -745,8 +746,8 @@
   /* ---------------- gate / lock ---------------- */
   function gateHTML() {
     return '<div class="gate"><div class="gate-card">' +
-      '<img class="gate-mark" src="brand-mark.png" alt="AH" width="54" height="54">' +
-      '<h1>MY LIFE OS</h1>' +
+      '<img class="gate-mark" src="brand-mark.png" alt="LifeMax" width="54" height="54">' +
+      '<h1>LifeMax</h1>' +
       '<p class="lead">' + T('نظامك الشخصي للمهام والتخطيط. بياناتك بتتحفظ على جهازك، ومفيش سيرفر بيشوفها.') + '</p>' +
       '<form id="gate-form">' +
       '<div class="form-grid">' +
@@ -1084,6 +1085,16 @@
   }
   App.registerSW = registerSW;
 
+  // tapping a reminder notification asks the app to open that task
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      if (e.data && e.data.type === 'OPEN_TASK' && e.data.taskId) {
+        var t = App.getTask(e.data.taskId);
+        if (t && App.openEditor) App.openEditor(t);
+      }
+    });
+  }
+
   /* ---------------- boot ---------------- */
   App.boot = function () {
     bindLive();
@@ -1097,7 +1108,108 @@
     state.ui.reviewDay = L.todayKey();
     render();
     registerSW();
+    Reminders.start();
   };
+
+
+  /* ---------------- task reminders ---------------- */
+  var REM_LEADS = [0, 10, 30, 60, 1440];
+  function remWhen(t) {
+    if (!t || !t.reminder || !t.reminder.at || !t.date) return null;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t.date), hm = /^(\d{1,2}):(\d{2})$/.exec(t.reminder.at);
+    if (!m || !hm) return null;
+    var d = new Date(+m[1], +m[2] - 1, +m[3], +hm[1], +hm[2], 0, 0);
+    if (isNaN(d.getTime())) return null;
+    return new Date(d.getTime() - (Number(t.reminder.lead) || 0) * 60000);
+  }
+  var Reminders = {
+    when: remWhen,
+    leads: REM_LEADS,
+    upcoming: function (days) {
+      var now = Date.now(), lim = now + (days || 2) * 864e5, out = [];
+      (state.db.tasks || []).forEach(function (t) {
+        if (t.status === 'done') return;
+        var w = remWhen(t);
+        if (!w) return;
+        if (w.getTime() < now - 12 * 36e5 || w.getTime() > lim) return;
+        out.push({ task: t, when: w });
+      });
+      out.sort(function (a, b) { return a.when - b.when; });
+      return out;
+    },
+    due: function () {
+      var now = Date.now(), out = [];
+      (state.db.tasks || []).forEach(function (t) {
+        if (t.status === 'done') return;
+        var w = remWhen(t);
+        if (!w || (t.reminder && t.reminder.notifiedAt)) return;
+        if (w.getTime() <= now && now - w.getTime() < 12 * 36e5) out.push({ task: t, when: w });
+      });
+      return out;
+    },
+    canNotify: function () {
+      return ('Notification' in window) && Notification.permission === 'granted';
+    },
+    notifyState: function () {
+      if (!('Notification' in window)) return 'unsupported';
+      return Notification.permission;
+    },
+    ask: function () {
+      if (!('Notification' in window)) return;
+      if (Notification.permission !== 'default') return;
+      try { Notification.requestPermission().catch(function () { }); } catch (e) { }
+    },
+    fire: function (item) {
+      var t = item.task;
+      var title = T('تذكير') + ': ' + t.title;
+      var body = (t.start ? t.start + (t.end ? ' – ' + t.end : '') + ' · ' : '') + fmtDate(t.date, { weekday: 'long', day: 'numeric', month: 'long' });
+      if (Reminders.canNotify() && navigator.serviceWorker && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready.then(function (reg) {
+          try {
+            reg.showNotification(title, {
+              body: body, tag: t.id, icon: './icon-512.png', badge: './favicon-32.png',
+              dir: 'rtl', lang: 'ar', data: { taskId: t.id }
+            });
+          } catch (e) { }
+        }).catch(function () { });
+      }
+      if (!document.hidden) Reminders.banner(item, body);
+    },
+    banner: function (item, body) {
+      var t = item.task;
+      var root = document.getElementById('toast-root') || document.body;
+      var el = document.createElement('div');
+      el.className = 'rem-banner';
+      el.innerHTML = '<div class="rem-banner-head">' + ico('bell', 16) + '<b>' + esc(T('تذكير')) + '</b></div>' +
+        '<div class="rem-banner-title">' + esc(t.title) + '</div>' +
+        '<div class="tiny dim" style="margin-top:2px">' + esc(body) + '</div>' +
+        '<div class="row" style="margin-top:8px;gap:8px">' +
+        '<button class="btn sm primary" data-act="edit-task" data-id="' + t.id + '">' + esc(T('افتح المهمة')) + '</button>' +
+        '<button class="btn sm ghost" data-act="rem-dismiss">' + esc(T('تم')) + '</button></div>';
+      el.querySelector('[data-act="rem-dismiss"]').addEventListener('click', function () { el.remove(); });
+      el.querySelector('[data-act="edit-task"]').addEventListener('click', function () { el.remove(); });
+      root.appendChild(el);
+      setTimeout(function () { if (el.parentNode) el.remove(); }, 45000);
+    },
+    check: function () {
+      var d = Reminders.due();
+      if (!d.length) return;
+      d.forEach(function (it) {
+        Reminders.fire(it);
+        it.task.reminder.notifiedAt = isoNow();
+      });
+      save();
+      if (App.render) App.render();
+    },
+    start: function () {
+      setTimeout(Reminders.check, 1200);
+      setInterval(Reminders.check, 30000);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) Reminders.check();
+      });
+    }
+  };
+  App.reminders = Reminders;
 
   App.actions = App.actions || {};
   App.actions['theme-toggle'] = function () {

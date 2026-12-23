@@ -432,7 +432,7 @@
     var db = state().db, mk = el.dataset.mk || L.monthKey(L.todayKey());
     var r = L.monthReport(db, mk, L.todayKey(), { weekStart: db.profile.weekStart });
     var lines = [];
-    lines.push('MY LIFE OS — ' + T('التقرير الشهري') + ' ' + App.fmtMonth(mk));
+    lines.push('LifeMax — ' + T('التقرير الشهري') + ' ' + App.fmtMonth(mk));
     lines.push('');
     lines.push(T('مهام مخططة') + ': ' + r.planned);
     lines.push(T('خلصت') + ': ' + r.done + ' (' + r.completion + '%)');

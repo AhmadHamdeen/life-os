@@ -1,6 +1,6 @@
 {
-  "name": "MY LIFE OS",
-  "short_name": "LIFE OS",
+  "name": "LifeMax",
+  "short_name": "LifeMax",
   "description": "نظام شخصي لإدارة الوقت والمهام والأهداف — بياناتك على جهازك.",
   "start_url": "./",
   "scope": "./",

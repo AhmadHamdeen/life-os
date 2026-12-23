@@ -164,7 +164,7 @@
 
       '<div class="card"><div class="card-head"><div class="card-title">' + T('حول') + '</div>' +
       '<span class="card-sub">v1 · ' + T('المرحلة الأولى') + '</span></div>' +
-      '<div class="small muted" style="line-height:1.9">' + T('MY LIFE OS نسخة أولى شغالة على جهازك: مهام، تخطيط يومي وأسبوعي وشهري، أهداف شهرية، سكور التزام، ومراجعات.') + '</div>' +
+      '<div class="small muted" style="line-height:1.9">' + T('LifeMax نسخة أولى شغالة على جهازك: مهام، تخطيط يومي وأسبوعي وشهري، أهداف شهرية، سكور التزام، ومراجعات.') + '</div>' +
       '<div class="divider"></div>' +
       '<div class="tiny dim" style="line-height:1.9">' +
       '<b class="gold">' + T('المرحلة التانية') + ':</b> ' + T('العادات وسلسلتها، وأهداف الحياة بالتصنيفات الستة.') + '<br>' +
@@ -177,6 +177,19 @@
 
       '</div>';
   };
+
+  function REM_LEAD_CUSTOM(t) {
+    if (!t || !t.reminder) return false;
+    var lead = Number(t.reminder.lead) || 0;
+    return App.reminders.leads.indexOf(lead) === -1;
+  }
+  function REM_HINT() {
+    var st = App.reminders.notifyState();
+    if (st === 'granted') return 'الإشعار هيوصلك حتى لو التطبيق مقفول (لازم يكون متضاف على الشاشة الرئيسية).';
+    if (st === 'denied') return 'الإشعارات مقفولة من إعدادات الآيفون، فهنبّهك جوه التطبيق أول ما تفتحه. تقدر تفتحها من Settings ← LifeMax ← Notifications.';
+    if (st === 'unsupported') return 'المتصفح ده مش بيدعم الإشعارات، فهنبّهك جوه التطبيق أول ما تفتحه.';
+    return 'أول ما تحفظ، هنطلب إذن الإشعارات. لو رفضت، هنبّهك جوه التطبيق أول ما تفتحه.';
+  }
 
   /* ---------------- task editor ---------------- */
   function openEditor(task, defaults) {
@@ -230,6 +243,21 @@
         '<option value="">' + T('بدون') + '</option>' + lifeGoals.map(function (g) {
           return '<option value="' + g.id + '"' + (t.lifeGoalId === g.id ? ' selected' : '') + '>' + esc(g.title) + '</option>';
         }).join('') + '</select></div>' : '') +
+      '<div class="field full"><label>' + T('تنبيه للمهمة') + '</label>' +
+      '<div class="rem-box">' +
+      '<label class="rem-toggle"><input type="checkbox" name="remOn"' + (t.reminder && t.reminder.at ? ' checked' : '') + '><span>' + T('فعّل تنبيه') + '</span></label>' +
+      '<div class="rem-fields">' +
+      '<div class="field"><label>' + T('وقت التنبيه') + '</label><input class="input" type="time" name="remAt" value="' + esc((t.reminder && t.reminder.at) || t.start || '09:00') + '"></div>' +
+      '<div class="field"><label>' + T('قبل الموعد بـ') + '</label><select class="input" name="remLead">' +
+      [['0', 'في نفس الوقت'], ['10', '١٠ دقايق'], ['30', 'نص ساعة'], ['60', 'ساعة'], ['1440', 'يوم'], ['-1', 'مخصص']].map(function (o) {
+        var cur = t.reminder ? Number(t.reminder.lead) || 0 : 30;
+        var sel = (o[0] === '-1') ? (REM_LEAD_CUSTOM(t) ? ' selected' : '') : (cur === Number(o[0]) ? ' selected' : '');
+        return '<option value="' + o[0] + '"' + sel + '>' + T(o[1]) + '</option>';
+      }).join('') + '</select></div>' +
+      '<div class="field"><label>' + T('دقايق مخصصة') + '</label><input class="input" type="number" min="0" step="5" name="remCustom" value="' + esc(REM_LEAD_CUSTOM(t) ? String(t.reminder.lead) : '') + '"></div>' +
+      '</div>' +
+      '<div class="tiny dim" style="margin-top:6px">' + esc(REM_HINT()) + '</div>' +
+      '</div>' +
       '<div class="field full"><label>' + T('ملاحظات') + '</label><textarea class="input" name="notes" rows="2">' + esc(t.notes || '') + '</textarea></div>' +
       '<div class="field full"><label>' + T('مهام فرعية') + '</label><div id="sub-list">' + subs + '</div>' +
       '<button type="button" class="btn sm ghost" data-act="add-sub-row" style="align-self:flex-start">' + ico('plus', 14) + T('إضافة') + '</button></div>' +
@@ -278,6 +306,13 @@
       subtasks: subs,
       updatedAt: App.isoNow()
     };
+    var remOn = !!(form.querySelector('[name="remOn"]') || {}).checked;
+    var leadSel = Number((form.querySelector('[name="remLead"]') || {}).value);
+    var lead = leadSel === -1 ? Math.max(0, Number((form.querySelector('[name="remCustom"]') || {}).value) || 0) : (leadSel || 0);
+    var remAt = String(fd.get('remAt') || '');
+    var prev = original && original.reminder;
+    var same = remOn && prev && prev.at === remAt && (Number(prev.lead) || 0) === lead && original.date === data.date;
+    data.reminder = remOn && remAt ? { at: remAt, lead: lead, notifiedAt: same ? (prev.notifiedAt || null) : null } : null;
     if (!data.title) return;
     var db = state.db;
     if (original && original.id) {
@@ -296,6 +331,7 @@
     App.save();
     App.closeModal();
     App.render();
+    if (data.reminder) App.reminders.ask();
     App.toast(T('تم الحفظ'));
   }
 

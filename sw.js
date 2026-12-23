@@ -5,7 +5,7 @@
    (data lives in localStorage, which this never touches).
    Bump VERSION on every release.
    ============================================================ */
-const VERSION = 'los-v2.3.1';
+const VERSION = 'los-v2.5.0';
 const CORE = [
   './',
   './index.html',
@@ -19,6 +19,7 @@ const CORE = [
   './views-e.js',
   './manifest.json',
   './brand-mark.png',
+  './brand-logo.png',
   './icon-512.png',
   './apple-touch-icon.png',
   './favicon-32.png',
@@ -81,6 +82,23 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => cached);
       return cached || network;
+    })
+  );
+});
+
+/* ---- task reminders: focus the app when a notification is tapped ---- */
+self.addEventListener('notificationclick', (event) => {
+  const taskId = (event.notification.data && event.notification.data.taskId) || '';
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if ('focus' in c) {
+          c.postMessage({ type: 'OPEN_TASK', taskId });
+          return c.focus();
+        }
+      }
+      return self.clients.openWindow('./#/dashboard');
     })
   );
 });

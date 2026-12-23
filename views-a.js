@@ -89,6 +89,11 @@
       var late = t.deadline < L.todayKey() && L.isOpen(t);
       meta.push('<span class="chip ' + (late ? 'bad' : '') + '">' + ico('flag', 12) + esc(App.fmtShort(t.deadline)) + '</span>');
     }
+    if (t.reminder && t.reminder.at) {
+      var rw = App.reminders.when(t);
+      var fired = !!(t.reminder.notifiedAt);
+      meta.push('<span class="chip ' + (fired ? '' : 'gold') + '">' + ico('bell', 12) + esc(t.reminder.at) + '</span>');
+    }
     var sc = subCount(t);
     if (sc.total) meta.push('<span class="chip ' + (sc.done === sc.total ? 'ok' : '') + '">' + num(sc.done) + '/' + num(sc.total) + '</span>');
     if (opts.showDate) meta.push('<span class="chip gold">' + esc(App.fmtShort(t.date)) + '</span>');
@@ -115,6 +120,25 @@
       '</div></div>';
   }
   App.taskRow = taskRow;
+
+  function REM_CARD() {
+    var up = App.reminders.upcoming(2);
+    if (!up.length) return '';
+    var now = Date.now();
+    return '<div class="card"><div class="card-head"><div class="card-title">' + T('تنبيهات قادمة') + '</div>' +
+      '<span class="card-sub">' + App.bdi(num(up.length)) + '</span></div>' +
+      '<div class="list">' + up.slice(0, 4).map(function (it) {
+        var mins = Math.round((it.when.getTime() - now) / 60000);
+        var when = mins <= 0 ? T('دلوقتي') : (mins < 60 ? App.bdi(num(mins)) + ' ' + T('دقيقة') : App.bdi(num(Math.round(mins / 60))) + ' ' + T('ساعة'));
+        return '<div class="task rem-item" data-task-id="' + it.task.id + '">' +
+          '<div class="rem-ico">' + ico('bell', 14) + '</div>' +
+          '<div style="min-width:0"><div class="task-title">' + esc(it.task.title) + '</div>' +
+          '<div class="task-meta"><span class="chip gold">' + esc(it.task.reminder.at) + '</span>' +
+          '<span class="chip">' + esc(when) + '</span></div></div>' +
+          '<div class="task-actions"><button class="icon-btn" data-act="edit-task" data-id="' + it.task.id + '">' + ico('edit', 15) + '</button></div>' +
+          '</div>';
+      }).join('') + '</div></div>';
+  }
 
   function taskListHTML(list, opts) {
     if (!list.length) {
@@ -218,6 +242,7 @@
         : '<div class="dim small">' + T('مفيش أولويات حرجة مسجّلة. ') + '<a href="#" data-act="add-task" data-date="' + today + '">' + T('ضيف واحدة') + '</a></div>') +
       '</div>' +
 
+      REM_CARD() +
       '<div class="card"><div class="card-head"><div class="card-title">' + T('مراجعة اليوم') + '</div>' +
       '<span class="card-sub">' + (review ? Math.round(L.reviewCompletion(review) * 100) + '%' : T('لم تُكتب بعد')) + '</span></div>' +
       (review ? '<div class="motiv">' + esc((review.a1 || '').slice(0, 160) || '—') + '</div>' +

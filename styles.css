@@ -931,3 +931,24 @@ html[data-theme="light"] .strip i { background: rgba(28, 26, 21, .10); }
   .kpi-grid .kpi-label { font-size: 11.5px; }
   .kpi-grid .kpi-foot { font-size: 11px; }
 }
+
+/* ---- task reminders ---- */
+.rem-box{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--surface-2,rgba(255,255,255,.03))}
+.rem-toggle{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.rem-toggle input{width:18px;height:18px;accent-color:var(--gold)}
+.rem-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.rem-fields .field label{font-size:11px}
+.rem-item .rem-ico{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--gold-soft,rgba(232,177,74,.16));color:var(--gold);flex:0 0 auto}
+.rem-banner{position:fixed;inset-inline:12px;top:calc(10px + env(safe-area-inset-top));z-index:9999;background:var(--card,#141110);border:1px solid var(--gold);border-radius:14px;padding:12px;box-shadow:0 12px 40px rgba(0,0,0,.45);animation:remIn .25s ease}
+.rem-banner-head{display:flex;align-items:center;gap:6px;color:var(--gold);font-size:12px}
+.rem-banner-title{font-weight:600;margin-top:4px;font-size:14px}
+@keyframes remIn{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
+
+/* ---- LifeMax brand ---- */
+.brand-stack{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:52px}
+.brand-stack .brand-mark{width:30px;height:30px;border-radius:8px}
+.brand-stack .tb-title{font-size:11px;letter-spacing:.02em;line-height:1}
+.brand-mark,.gate-mark{background:#fff;border-radius:10px;object-fit:contain}
+:root[data-theme="light"] .brand-mark,:root[data-theme="light"] .gate-mark{box-shadow:0 0 0 1px rgba(140,100,30,.18)}
+:root[data-theme="dark"] .brand-mark,:root[data-theme="dark"] .gate-mark{box-shadow:0 0 0 1px rgba(217,178,106,.28)}
+.brand-name{font-weight:600}
