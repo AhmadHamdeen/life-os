@@ -1,0 +1,867 @@
+/* ============================================================
+   MY LIFE OS — app.js  (core: state, storage, auth, router,
+   shell, UI primitives, charts, drag & drop)
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var L = window.LOS;
+  var App = window.App = {};
+  var KEY = 'lifeos.v1';
+
+  /* ---------------- tiny helpers ---------------- */
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function isoNow() { return new Date().toISOString(); }
+  function nowMin() { return L.minutesOfDay(new Date()); }
+
+  /* ---------------- i18n ---------------- */
+  var EN = {
+    'مهامي': 'My tasks', 'الداشبورد': 'Dashboard', 'المهام': 'Tasks', 'الأسبوع': 'Week',
+    'الشهر': 'Month', 'المراجعة': 'Review', 'الإعدادات': 'Settings', 'اليوم': 'Today',
+    'إضافة مهمة': 'Add task', 'مهمة جديدة': 'New task', 'تعديل المهمة': 'Edit task',
+    'العنوان': 'Title', 'التصنيف': 'Category', 'الأولوية': 'Priority', 'التاريخ': 'Date',
+    'البداية': 'Start', 'النهاية': 'End', 'المدة المتوقعة': 'Estimated duration',
+    'الموعد النهائي': 'Deadline', 'ملاحظات': 'Notes', 'مهام فرعية': 'Subtasks',
+    'حفظ': 'Save', 'إلغاء': 'Cancel', 'حذف': 'Delete', 'تعديل': 'Edit', 'إغلاق': 'Close',
+    'مكتمل': 'Completed', 'قيد التنفيذ': 'Pending', 'متأخر': 'Overdue', 'الكل': 'All',
+    'متبقي': 'Remaining', 'إجمالي مهام اليوم': "Today's tasks", 'نسبة الإنجاز': 'Completion',
+    'سكور الالتزام': 'Discipline score', 'سلسلة الالتزام': 'Consistency streak',
+    'أولويات اليوم': 'Top priorities', 'جدول اليوم': "Today's schedule",
+    'تقدم الأسبوع': 'Week progress', 'تقدم الشهر': 'Month progress',
+    'مراجعة اليوم': 'Daily review', 'لم تُكتب بعد': 'Not written yet',
+    'اكتب مراجعة اليوم': 'Write the review', 'المسار': 'Progress',
+    'حرجة': 'Critical', 'عالية': 'High', 'متوسطة': 'Medium', 'منخفضة': 'Low',
+    'عمل': 'Work', 'دراسة': 'Study', 'صحة': 'Health', 'عائلة': 'Family',
+    'شخصي': 'Personal', 'مالي': 'Finance', 'تدريب': 'Training',
+    'مكتملة': 'Done', 'جزئية': 'Partial', 'مؤجلة': 'Postponed', 'فائتة': 'Missed',
+    'مخطط': 'Planned', 'فعلي': 'Actual', 'المخطط مقابل الفعلي': 'Planned vs actual',
+    'هدف الشهر': 'Monthly goal', 'أهداف الشهر': 'Monthly goals', 'إضافة هدف': 'Add goal',
+    'مرحلة': 'Milestone', 'إضافة مرحلة': 'Add milestone', 'الأسبوع ١': 'Week 1',
+    'ملخص الشهر': 'Month summary', 'ملخص الأداء': 'Performance summary',
+    'بحث': 'Search', 'فلتر': 'Filter', 'قائمة': 'List', 'تقويم': 'Calendar',
+    'لا توجد مهام': 'No tasks', 'ابدأ بإضافة أول مهمة': 'Add your first task',
+    'لا توجد مهام في هذا اليوم': 'Nothing planned for this day',
+    'كل شيء تحت السيطرة': 'All under control',
+    'تم الحفظ': 'Saved', 'تم الحذف': 'Deleted', 'تم': 'Done',
+    'تصدير نسخة احتياطية': 'Export backup', 'استيراد نسخة': 'Import backup',
+    'تصدير CSV': 'Export CSV', 'مسح كل البيانات': 'Erase all data',
+    'الاسم': 'Name', 'اللغة': 'Language', 'بداية الأسبوع': 'Week starts',
+    'رمز الدخول': 'Passcode', 'قفل': 'Lock', 'قفل الآن': 'Lock now',
+    'تعيين رمز': 'Set passcode', 'إزالة الرمز': 'Remove passcode',
+    'الحساب': 'Profile', 'البيانات': 'Data', 'الأمان': 'Security', 'حول': 'About',
+    'السبت': 'Saturday', 'الأحد': 'Sunday', 'الاثنين': 'Monday',
+    'الإثنين': 'Monday', 'الثلاثاء': 'Tuesday', 'الأربعاء': 'Wednesday',
+    'الخميس': 'Thursday', 'الجمعة': 'Friday',
+    'يناير': 'January', 'فبراير': 'February', 'مارس': 'March', 'أبريل': 'April',
+    'مايو': 'May', 'يونيو': 'June', 'يوليو': 'July', 'أغسطس': 'August',
+    'سبتمبر': 'September', 'أكتوبر': 'October', 'نوفمبر': 'November', 'ديسمبر': 'December',
+    'مهمة': 'task', 'مهام': 'tasks', 'ساعة': 'hour', 'دقيقة': 'min',
+    'صباح الخير': 'Good morning', 'مساء الخير': 'Good evening', 'أهلاً': 'Hello',
+    'أهداف الأسبوع': "Week's objective", 'هدف الأسبوع': "This week's objective",
+    'اكتب هدف الأسبوع': 'Write the week objective',
+    'ماذا أنجزت اليوم؟': 'What did you achieve today?', 'ما لم تنجزه ولماذا؟': 'What you did not finish, and why?',
+    'ما الذي شتتك؟': 'What distracted you?', 'ماذا تعلمت اليوم؟': 'What did you learn today?',
+    'ما الذي ستحسّنه غدًا؟': 'What will you improve tomorrow?',
+    'ما الذي سار جيدًا؟': 'What went well?', 'ما الذي لم يسر جيدًا؟': 'What did not go well?',
+    'أي أهداف حققتها؟': 'Which goals did you hit?', 'أي عادات تحتاج تحسين؟': 'Which habits need work?',
+    'أولويات الأسبوع القادم': "Next week's priorities",
+    'مراجعة أسبوعية': 'Weekly review', 'مراجعة شهرية': 'Monthly review',
+    'يومي': 'Daily', 'أسبوعي': 'Weekly', 'شهري': 'Monthly',
+    'مهمة فرعية': 'Subtask', 'إضافة': 'Add', 'تأجيل يوم': 'Postpone a day',
+    'حذف المهمة': 'Delete task', 'حفظ التعديلات': 'Save changes',
+    'اختر تصنيف': 'Pick a category', 'بدون تصنيف': 'Uncategorised',
+    'أفضل يوم': 'Best day', 'متوسط الالتزام بالجدول': 'Avg. schedule adherence',
+    'مراجعات مكتوبة': 'Reviews written', 'أهداف الشهر المنجزة': 'Monthly goals hit',
+    'لا توجد أهداف لهذا الشهر': 'No goals for this month',
+    'أضف هدفًا واربطه بمراحل أسبوعية': 'Add a goal and break it into weekly milestones',
+    'ابدأ يومك': 'Start your day', 'المرحلة الأولى': 'Phase 1',
+    'المرحلة التانية': 'Phase 2', 'قادم قريبًا': 'Coming soon',
+    'عادات': 'Habits', 'الالتزام بالجدول': 'Schedule adherence',
+    'كيف يُحسب السكور؟': 'How is the score calculated?',
+    'وزن العادات (٣٠٪) هيتفعّل في المرحلة التانية': 'The habits weight (30%) activates in Phase 2',
+    'نسخ احتياطي': 'Backup', 'حجم البيانات': 'Data size', 'آخر حفظ': 'Last saved',
+    'مسح': 'Erase', 'أنت متأكد؟': 'Are you sure?', 'نعم، امسح': 'Yes, erase',
+    'تم إنشاء حسابك': 'Your account is created', 'ابدأ': 'Start',
+    'اسمك': 'Your name', 'رمز اختياري (٤ أرقام أو أكثر)': 'Optional passcode (4+ characters)',
+    'تأكيد الرمز': 'Confirm passcode', 'الرمز لا يطابق': 'Passcodes do not match',
+    'رمز قصير': 'Passcode too short', 'رمز غلط': 'Wrong passcode',
+    'أدخل الرمز للمتابعة': 'Enter your passcode to continue',
+    'دخول': 'Enter', 'تسجيل الخروج': 'Sign out', 'حذف الرمز': 'Remove passcode',
+    'بيانات محفوظة على جهازك': 'Data stored on this device',
+    'إضافة إلى الشاشة الرئيسية': 'Add to home screen',
+    'تخطيط اليوم': 'Daily planner', 'الخطة الأسبوعية': 'Weekly planner',
+    'الخطة الشهرية': 'Monthly planner', 'قائمة المهام': 'Task list',
+    'مهام متأخرة': 'Overdue tasks', 'مهام الأسبوع': 'This week',
+    'ملاحظة سريعة': 'Quick note', 'أضف': 'Add', 'إضافة للمخطط': 'Add to planner',
+    "MY LIFE OS نسخة أولى شغالة على جهازك: مهام، تخطيط يومي وأسبوعي وشهري، أهداف شهرية، سكور التزام، ومراجعات.": "MY LIFE OS v1 runs on this device: tasks, daily, weekly and monthly planning, monthly goals, a discipline score and reviews.",
+    "آخر ٧ أيام": "Last 7 days",
+    "إجمالي": "Total",
+    "إنجاز": "Achievement",
+    "اسحب المهمة على يوم تاني لنقلها": "Drag a task onto another day to move it",
+    "اكتب اسم الهدف": "Enter the goal title",
+    "اكتب اسمك": "Enter your name",
+    "اكتب مهمة واضغط Enter": "Type a task and press Enter",
+    "الأيام": "Days",
+    "التطبيق هيفتح من غير رمز على الجهاز ده.": "The app will open without a passcode on this device.",
+    "الجدول": "Schedule",
+    "الحالة": "Status",
+    "الرمز بيقفل التطبيق على الجهاز ده بس. الحساب على أكتر من جهاز محتاج سيرفر — التحويل جاهز في الخطة.": "The passcode locks the app on this device only. Using it on more than one device needs a server; that upgrade is planned.",
+    "الرمز بيقفل التطبيق على الجهاز ده. التطبيق مش بيبعت بياناتك لأي سيرفر.": "The passcode locks the app on this device. Nothing is sent to any server.",
+    "الساعات الفعلية بتتحسب من «الوقت الفعلي» اللي بتسجله في المهمة، ولو مش مسجّل بياخد المدة المتوقعة.": "Actual hours use the actual time you log on a task; when it is empty the estimate is used.",
+    "العادات وسلسلتها، وأهداف الحياة بالتصنيفات الستة.": "Habits and streaks, plus life goals across the six categories.",
+    "الكتابة هي اللي بتحوّل اليوم لتجربة مستفادة": "Writing is what turns a day into a lesson",
+    "المدة المتوقعة (دقيقة)": "Estimated duration (min)",
+    "المرحلة": "Milestone",
+    "المرحلة التالتة": "Phase 3",
+    "المرحلة الرابعة": "Phase 4",
+    "الملف مش نسخة صحيحة": "That file is not a valid backup",
+    "المهام ٤٠٪ (المكتمل = ١، الجزئي = ٠٫٥) · الالتزام بالجدول ٢٠٪ (خلّصت في وقتها ولا بعد) · مراجعة اليوم ١٠٪ · العادات ٣٠٪ (المرحلة التانية). المكوّن اللي مالوش بيانات بيُستثنى وبيتوزّع وزنه على الباقي، عشان السكور يفضل من ١٠٠.": "Tasks 40% (done = 1, partial = 0.5), schedule adherence 20% (finished on time or late), daily review 10%, habits 30% (Phase 2). A component with no data is excluded and its weight is spread over the rest, so the score stays out of 100.",
+    "المهمة هتتشال نهائيًا من كل الخطط والمراجعات المرتبطة بها. مفيش رجوع.": "The task is removed from every plan and review. This cannot be undone.",
+    "النسخة الاحتياطية بتحفظ كل حاجة: المهام، الخطط، الأهداف، والمراجعات. نزّلها كل فترة — لو مسحت بيانات المتصفح البيانات بتضيع.": "The backup holds everything: tasks, plans, goals and reviews. Download one now and then; clearing browser data erases the app data.",
+    "النسخة هتستبدل كل البيانات الحالية على الجهاز ده.": "This backup replaces all data on this device.",
+    "الهدف ومراحله هيتشالوا. المهام المرتبطة بيه مش هتتشال.": "The goal and its milestones are removed. Linked tasks stay.",
+    "الوقت الفعلي (دقيقة)": "Actual time (min)",
+    "بدون": "None",
+    "بدون وقت": "No time set",
+    "بمواعيد": "with times",
+    "بياناتك على جهازك": "Your data on your device",
+    "بيتحفظ تلقائيًا": "Autosaved",
+    "تحليلات أعمق وتقارير شهرية.": "Deeper analytics and monthly reports.",
+    "ترتيب": "Reorder",
+    "تعذّر التصدير": "Export failed",
+    "تعذّر الحفظ — مساحة التخزين ممتلئة": "Could not save: storage is full",
+    "تغيير الرمز": "Change passcode",
+    "تقويم الشهر": "Month calendar",
+    "تم الاستيراد": "Imported",
+    "تم المسح": "Erased",
+    "تم النقل إلى ": "Moved to ",
+    "تم تنزيل الملف": "File downloaded",
+    "تم تنزيل النسخة": "Backup downloaded",
+    "تنبيهات ومساعد شخصي.": "Notifications and a personal assistant.",
+    "حذف الهدف": "Delete goal",
+    "خلصت": "Finished",
+    "خمس أسئلة بتقفل الأسبوع وتفتح اللي بعده.": "Five questions that close the week and open the next one.",
+    "خمس أسئلة قصيرة بتخلي سكور اليوم أدق.": "Five short questions make the day score more accurate.",
+    "خمس أسئلة قصيرة في آخر اليوم بتخلي السكور أدق.": "Five short questions at the end of the day make the score more accurate.",
+    "ساعات فعلية": "Actual hours",
+    "ساعات مخطط لها": "Planned hours",
+    "ضيف مراحل أسبوعية عشان تتابع التقدم.": "Add weekly milestones to track progress.",
+    "ضيف واحدة": "Add one",
+    "فتح المراجعة": "Open the review",
+    "كل المهام": "All tasks",
+    "كل ما زاد اللون، زاد الإنجاز": "The stronger the colour, the more you finished",
+    "لسه": "not yet",
+    "لسه مفيش بيانات النهاردة": "No data for today yet",
+    "للحساب على أكتر من جهاز: التحويل لسيرفر جاهز في الخطة، ومحتاج حساب استضافة وداتابيز.": "To use it on more than one device the move to a server is planned; it needs a hosting and database account.",
+    "ماذا أنجزت اليوم؟ (٣ حاجات)": "What did you achieve today? (3 things)",
+    "متأكد؟": "Are you sure?",
+    "محتاج قرار": "needs a decision",
+    "مرتبط بهدف الشهر": "Linked to a monthly goal",
+    "مفيش أولويات حرجة مسجّلة. ": "No critical priorities logged. ",
+    "مفيش مهام مطابقة للفلتر ده.": "No tasks match this filter.",
+    "مفيش مواعيد محددة النهاردة — ضيف مهمة بوقت وهتظهر هنا.": "No timed items today. Add a task with a time and it shows here.",
+    "مقبول — فيه مجال أحسن": "Fair: room to improve",
+    "من ١٠٠": "out of 100",
+    "مهام الشهر": "Month tasks",
+    "مهام اليوم اللي لسه من غير مواعيد — اسحبها أو عدّلها وحدّد لها وقت.": "Today's tasks without a time. Drag or edit one to give it a slot.",
+    "مهام مخطط لها": "Planned tasks",
+    "مهام مرتبطة": "linked tasks",
+    "نسبة إنجاز الأسبوع": "Week completion",
+    "نظامك الشخصي للمهام والتخطيط. بياناتك بتتحفظ على جهازك، ومفيش سيرفر بيشوفها.": "Your personal system for tasks and planning. Everything is saved on your device; no server sees it.",
+    "نعم": "Yes",
+    "هذا الأسبوع": "This week",
+    "هذا الشهر": "This month",
+    "هيتشال كل حاجة: المهام والخطط والأهداف والمراجعات. نزّل نسخة احتياطية الأول لو محتاجها.": "Everything goes: tasks, plans, goals and reviews. Download a backup first if you need one.",
+    "يوم ضعيف — ابدأ بحاجة واحدة": "Weak day: start with one thing",
+    "يوم قوي": "Strong day",
+    "يوم متتالي بسكور ٦٠ أو أكتر": "days in a row scoring 60+",
+    "يوم ممتاز — كمّل بنفس النمط": "Excellent day: keep the pattern",
+    "عادات النهاردة": "Today's habits",
+    "ضيف عادة عشان وزن الـ٣٠٪ يتفعّل": "Add a habit to activate the 30% weight",
+    "أطول سلسلة عادة": "Best habit streak",
+    "فترة": "periods",
+    "متوسط تقدم الأهداف": "Average goal progress",
+    "العادات": "Habits",
+    "الأهداف": "Goals",
+    "كل العادات": "All habits",
+    "مرتبط بهدف الحياة": "Linked to a life goal",
+    "في اليوم": "a day",
+    "كل يوم": "every day",
+    "في الأسبوع": "a week",
+    "في الشهر": "a month",
+    "في الفترة": "this period",
+    "مفيش عادات لسه": "No habits yet",
+    "أول عادة صغيرة بتتحول لسلسلة بعد أسبوعين.": "One small habit turns into a streak in two weeks.",
+    "عادة جديدة": "New habit",
+    "سلسلة": "streak",
+    "انتظام": "consistency",
+    "أطول سلسلة": "best streak",
+    "تسجيل اليوم": "Log today",
+    "آخر ٤ أسابيع": "Last 4 weeks",
+    "عادة": "habit",
+    "بتتحسب بوزن ٣٠٪ من سكور الالتزام": "weighted 30% of the discipline score",
+    "فترة متتالية": "periods in a row",
+    "متوسط الانتظام": "Average consistency",
+    "آخر ٣٠ فترة": "last 30 periods",
+    "لسه مفيش عادات.": "No habits yet.",
+    "إزاي بتتحسب": "How it is calculated",
+    "كل عادة ليها فترة (يوم/أسبوع/شهر) وهدف عدد مرات. تسجيل اليوم بيزوّد عدّاد الفترة. العادة بتتحقق لما توصل للهدف، والسلسلة بتزيد مع كل فترة متحققة.": "Each habit has a period (day, week, month) and a target count. Logging today adds to the period counter. The habit is met when the count reaches the target, and the streak grows with each met period.",
+    "في سكور الالتزام: نسبة تحقق كل عادة في فترتها بتتوسط على كل العادات = وزن العادات (٣٠٪). يعني عادة أسبوعية هدفها ٣ ومحققت ٢ بتدي ٦٧٪ منها.": "In the discipline score, each habit's progress in its period is averaged across all habits: that is the habits weight (30%). A weekly habit targeting 3 and at 2 gives 67% of its share.",
+    "من": "from",
+    "إلى": "to",
+    "يوم باقي": "days left",
+    "فات الموعد": "past due",
+    "مقياس النجاح": "Success measure",
+    "مفيش أهداف لسه": "No goals yet",
+    "حدد هدف واحد بموعد ومقياس نجاح، وقسّمه لمراحل.": "Set one goal with a date and a success measure, then break it into milestones.",
+    "هدف جديد": "New goal",
+    "أهداف الحياة": "Life goals",
+    "هدف": "goal",
+    "متوسط التقدم": "Average progress",
+    "أهداف شغالة": "Active goals",
+    "أهداف اكتملت": "Completed goals",
+    "تعديل العادة": "Edit habit",
+    "اسم العادة": "Habit name",
+    "مثال: قراءة ٢٠ صفحة": "e.g. read 20 pages",
+    "التكرار": "Frequency",
+    "عدد المرات في الفترة": "Times per period",
+    "الهدف": "Target",
+    "تعديل الهدف": "Edit goal",
+    "عنوان الهدف": "Goal title",
+    "الوصف": "Description",
+    "مثال: ١٠ عملاء جدد": "e.g. 10 new clients",
+    "تاريخ البداية": "Start date",
+    "التاريخ المستهدف": "Target date",
+    "نسبة التقدم اليدوية (لو مفيش مراحل أو مهام مرتبطة)": "Manual progress (when there are no milestones or linked tasks)",
+    "المراحل": "Milestones",
+    "حذف العادة": "Delete habit",
+    "العادة وسجلها هيتشالوا نهائيًا.": "The habit and its log are removed for good.",
+    "تاريخ مستهدف": "Target date",
+  };
+
+  var lang = 'ar';
+  function T(s, vars) {
+    var out = (lang === 'en' && EN[s]) ? EN[s] : s;
+    if (vars) {
+      Object.keys(vars).forEach(function (k) {
+        out = out.replace(new RegExp('\\{' + k + '\\}', 'g'), vars[k]);
+      });
+    }
+    return out;
+  }
+  App.T = T;
+  App.esc = esc;
+  App.$ = $; App.$$ = $$;
+  App.lang = function () { return lang; };
+
+  var NF = new Intl.NumberFormat('en-US');
+  function num(n) { return NF.format(Number(n) || 0); }
+  App.num = num;
+
+  function locale() { return lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB'; }
+  function fmtDate(key, opts) {
+    var d = L.parseKey(key);
+    var o = Object.assign({ weekday: 'long', day: 'numeric', month: 'long' }, opts || {});
+    try { return new Intl.DateTimeFormat(locale(), o).format(d); } catch (e) { return key; }
+  }
+  function fmtShort(key) {
+    try { return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short' }).format(L.parseKey(key)); }
+    catch (e) { return key; }
+  }
+  function fmtMonth(mk) {
+    try { return new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(L.parseKey(mk + '-01')); }
+    catch (e) { return mk; }
+  }
+  function dowShort(k) {
+    try { return new Intl.DateTimeFormat(locale(), { weekday: 'short' }).format(L.parseKey(k)); }
+    catch (e) { return k; }
+  }
+  App.fmtDate = fmtDate; App.fmtShort = fmtShort; App.fmtMonth = fmtMonth; App.dowShort = dowShort;
+
+  /* ---------------- icons ---------------- */
+  var PATHS = {
+    home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
+    check: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+    tasks: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/>',
+    week: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 11h18M8 3v4M16 3v4M7 15h2M12 15h2M17 15h2"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.4-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.6a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    flag: '<path d="M5 21V4h9l-1 3h6l-2 5 2 5h-6l-1-3H5"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    left: '<path d="M15 5l-7 7 7 7"/>',
+    right: '<path d="M9 5l7 7-7 7"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    up: '<path d="M6 15l6-6 6 6"/>',
+    download: '<path d="M12 3v12M7 11l5 5 5-5"/><path d="M4 20h16"/>',
+    upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>',
+    lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18"/>',
+    sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+    drag: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
+    flame: '<path d="M12 3c3 4 5 5.5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-5 .5 1 1.5 1.5 1.5 1.5S12 6 12 3z"/>',
+    shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'
+  };
+  function ico(name, size) {
+    var s = size || 18;
+    return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (PATHS[name] || '') + '</svg>';
+  }
+  App.ico = ico;
+
+  /* ---------------- state ---------------- */
+  var state = App.state = {
+    db: null,
+    locked: false,
+    route: { name: 'dashboard', p: [] },
+    ui: {
+      taskFilter: 'today', taskQuery: '', taskMode: 'list',
+      calMonth: null, reviewTab: 'daily', reviewDay: null,
+      editor: null, confirm: null, showScoreHelp: false, settingsTab: 'profile'
+    }
+  };
+
+  function defaultDB(name) {
+    var today = L.todayKey();
+    return {
+      v: 1,
+      profile: {
+        name: name || '', lang: 'ar', createdAt: isoNow(),
+        passcode: null, onboarded: false, weekStart: 6
+      },
+      settings: { dayStart: '08:00', dayEnd: '22:00', reminders: { plan: '08:00', review: '21:30', enabled: false } },
+      tasks: [], weeks: {}, months: {}, reviews: {}, habits: [], goals: [],
+      meta: { lastOpen: isoNow(), created: isoNow(), today: today }
+    };
+  }
+  App.defaultDB = defaultDB;
+
+  function migrate(d) {
+    if (!d || typeof d !== 'object') return null;
+    d.v = d.v || 1;
+    d.profile = d.profile || {};
+    d.profile.weekStart = d.profile.weekStart == null ? 6 : d.profile.weekStart;
+    d.profile.lang = d.profile.lang === 'en' ? 'en' : 'ar';
+    d.settings = d.settings || {};
+    d.tasks = Array.isArray(d.tasks) ? d.tasks : [];
+    d.weeks = d.weeks || {};
+    d.months = d.months || {};
+    d.reviews = d.reviews || {};
+    d.habits = Array.isArray(d.habits) ? d.habits : [];
+    d.goals = Array.isArray(d.goals) ? d.goals : [];
+    d.habits.forEach(function (h) { h.log = h.log || {}; h.cadence = h.cadence || 'daily'; h.target = Math.max(1, Number(h.target) || 1); });
+    d.goals.forEach(function (g) { g.milestones = Array.isArray(g.milestones) ? g.milestones : []; g.category = g.category || 'career'; });
+    d.meta = d.meta || {};
+    d.tasks.forEach(function (t) {
+      t.id = t.id || L.uid('t');
+      t.subtasks = Array.isArray(t.subtasks) ? t.subtasks : [];
+      t.status = t.status || 'todo';
+      t.priority = t.priority || 'medium';
+      if (t.order == null) t.order = 0;
+    });
+    return d;
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      return migrate(JSON.parse(raw));
+    } catch (e) { return null; }
+  }
+
+  var saveTimer = null;
+  function save(opts) {
+    opts = opts || {};
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state.db));
+      state.db.meta = state.db.meta || {};
+      state.db.meta.lastSave = isoNow();
+      if (!opts.silent) flashSaved();
+      return true;
+    } catch (e) {
+      toast(T('تعذّر الحفظ — مساحة التخزين ممتلئة'));
+      return false;
+    }
+  }
+  App.save = save;
+
+  function flashSaved() {
+    var el = $('#save-flag');
+    if (!el) return;
+    el.textContent = '✓ ' + T('تم الحفظ');
+    el.classList.add('on');
+    clearTimeout(flashSaved._t);
+    flashSaved._t = setTimeout(function () { el.classList.remove('on'); }, 1400);
+  }
+
+  /* ---------------- toast ---------------- */
+  function toast(msg) {
+    var root = $('#toast-root');
+    if (!root) return;
+    root.innerHTML = '<div class="toast">' + esc(msg) + '</div>';
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { root.innerHTML = ''; }, 2200);
+  }
+  App.toast = toast;
+
+  /* ---------------- auth ---------------- */
+  function hex(buf) {
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) { return pad2(b.toString(16)); }).join('');
+  }
+  function randHex(n) {
+    var a = new Uint8Array(n);
+    (window.crypto || {}).getRandomValues ? window.crypto.getRandomValues(a) : a.forEach(function (_, i) { a[i] = Math.floor(Math.random() * 256); });
+    return hex(a);
+  }
+  function hexToBuf(h) {
+    var out = new Uint8Array(h.length / 2);
+    for (var i = 0; i < out.length; i++) out[i] = parseInt(h.substr(i * 2, 2), 16);
+    return out;
+  }
+  // PBKDF2-SHA256 when the page is a secure context (GitHub Pages is),
+  // a slower-but-real fallback hash when it is not (e.g. opened from a file).
+  function hashPass(pass, saltHex) {
+    if (window.crypto && window.crypto.subtle) {
+      return window.crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveBits'])
+        .then(function (km) {
+          return window.crypto.subtle.deriveBits(
+            { name: 'PBKDF2', salt: hexToBuf(saltHex), iterations: 150000, hash: 'SHA-256' }, km, 256);
+        })
+        .then(function (bits) { return 'p1:' + hex(bits); });
+    }
+    var s = pass + '|' + saltHex, h1 = 0x811c9dc5, h2 = 0x1000193;
+    for (var r = 0; r < 20000; r++) {
+      for (var i = 0; i < s.length; i++) {
+        h1 = (h1 ^ s.charCodeAt(i)) >>> 0; h1 = (h1 * 16777619) >>> 0;
+        h2 = (h2 + s.charCodeAt(i) * (i + 7)) >>> 0; h2 = (h2 * 2654435761) >>> 0;
+      }
+    }
+    return Promise.resolve('f1:' + h1.toString(16) + h2.toString(16));
+  }
+  App.hashPass = hashPass;
+
+  /* ---------------- router ---------------- */
+  var ROUTES = ['dashboard', 'tasks', 'day', 'week', 'month', 'review', 'settings', 'habits', 'goals'];
+
+  function parseHash() {
+    var raw = (location.hash || '').replace(/^#\/?/, '');
+    var parts = raw.split('/').filter(Boolean);
+    var name = ROUTES.indexOf(parts[0]) >= 0 ? parts[0] : 'dashboard';
+    return { name: name, p: parts.slice(1) };
+  }
+  App.go = function (path) {
+    if (('#' + path) === location.hash) render();
+    else location.hash = path;
+  };
+
+  function render() {
+    state.route = parseHash();
+    applyLang();
+    var root = $('#app');
+    if (!state.db || !state.db.profile.onboarded) { root.innerHTML = gateHTML(); afterRender(); return; }
+    if (state.locked) { root.innerHTML = lockHTML(); afterRender(); return; }
+    var view = (App.views[state.route.name] || App.views.dashboard)();
+    root.innerHTML = shellHTML(view);
+    afterRender();
+  }
+  App.render = render;
+
+  function applyLang() {
+    lang = (state.db && state.db.profile && state.db.profile.lang === 'en') ? 'en' : 'ar';
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.body.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }
+
+  /* ---------------- shell ---------------- */
+  var NAV = [
+    { id: 'dashboard', label: 'الداشبورد', icon: 'home' },
+    { id: 'tasks', label: 'المهام', icon: 'tasks' },
+    { id: 'day', label: 'تخطيط اليوم', icon: 'calendar' },
+    { id: 'week', label: 'الخطة الأسبوعية', icon: 'week' },
+    { id: 'month', label: 'الخطة الشهرية', icon: 'target' },
+    { id: 'habits', label: 'العادات', icon: 'flame' },
+    { id: 'goals', label: 'أهداف الحياة', icon: 'shield' },
+    { id: 'review', label: 'المراجعة', icon: 'sparkle' },
+    { id: 'settings', label: 'الإعدادات', icon: 'settings' }
+  ];
+  var TABS = [
+    { id: 'dashboard', label: 'الرئيسية', icon: 'home' },
+    { id: 'tasks', label: 'المهام', icon: 'tasks' },
+    { id: 'habits', label: 'العادات', icon: 'flame' },
+    { id: 'goals', label: 'الأهداف', icon: 'shield' },
+    { id: 'week', label: 'الأسبوع', icon: 'week' },
+    { id: 'settings', label: 'الإعدادات', icon: 'settings' }
+  ];
+
+  function isActive(id) {
+    var r = state.route.name;
+    if (id === 'day') return r === 'day';
+    return r === id;
+  }
+
+  function shellHTML(view) {
+    var p = state.db.profile;
+    var initials = (p.name || 'A').trim().slice(0, 1).toUpperCase();
+    var nav = NAV.map(function (n) {
+      return '<button class="nav-item' + (isActive(n.id) ? ' is-active' : '') + '" data-act="nav" data-to="' + n.id + '">' +
+        ico(n.icon) + '<span>' + T(n.label) + '</span></button>';
+    }).join('');
+    var tabs = TABS.map(function (n) {
+      return '<button class="' + (isActive(n.id) ? 'is-active' : '') + '" data-act="nav" data-to="' + n.id + '">' +
+        ico(n.icon, 20) + '<span>' + T(n.label) + '</span></button>';
+    }).join('');
+    return '' +
+      '<div class="app">' +
+      '<aside class="side">' +
+      '<div class="brand"><div class="brand-mark">AH</div><div><div class="brand-name">MY LIFE OS</div>' +
+      '<div class="brand-sub">' + T('بيانات محفوظة على جهازك') + '</div></div></div>' +
+      '<nav class="nav">' + nav + '</nav>' +
+      '<div class="nav-spacer"></div>' +
+      '<div class="side-foot">' +
+      '<div class="side-user"><div class="avatar">' + esc(initials) + '</div>' +
+      '<div style="min-width:0"><div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.name || '—') + '</div>' +
+      '<div class="tiny dim" id="save-flag">' + T('تم الحفظ') + '</div></div></div>' +
+      '<button class="nav-item" data-act="lang-toggle">' + ico('globe') + '<span>' + (lang === 'ar' ? 'English' : 'العربية') + '</span></button>' +
+      (p.passcode ? '<button class="nav-item" data-act="lock-now">' + ico('lock') + '<span>' + T('قفل الآن') + '</span></button>' : '') +
+      '</div></aside>' +
+      '<div>' +
+      '<header class="topbar"><div class="row" style="gap:9px"><div class="brand-mark">AH</div>' +
+      '<div class="tb-title">MY LIFE OS</div></div>' +
+      '<div class="row" style="gap:4px">' +
+      '<button class="icon-btn" data-act="lang-toggle" title="Language">' + ico('globe') + '</button>' +
+      (p.passcode ? '<button class="icon-btn" data-act="lock-now">' + ico('lock') + '</button>' : '') +
+      '</div></header>' +
+      '<main class="main"><div class="wrap">' + view + '</div></main>' +
+      '</div>' +
+      '<nav class="tabbar">' + tabs + '</nav>' +
+      '</div>';
+  }
+
+  /* ---------------- gate / lock ---------------- */
+  function gateHTML() {
+    return '<div class="gate"><div class="gate-card">' +
+      '<div class="gate-mark">AH</div>' +
+      '<h1>MY LIFE OS</h1>' +
+      '<p class="lead">' + T('نظامك الشخصي للمهام والتخطيط. بياناتك بتتحفظ على جهازك، ومفيش سيرفر بيشوفها.') + '</p>' +
+      '<form id="gate-form">' +
+      '<div class="form-grid">' +
+      '<div class="field"><label>' + T('اسمك') + '</label><input class="input" name="name" required maxlength="40" autocomplete="given-name" value="' + esc(state.ui.gateName || '') + '" placeholder="' + T('اكتب اسمك') + '"></div>' +
+      '<div class="field"><label>' + T('اللغة') + '</label>' +
+      '<div class="seg" data-seg="lang"><button type="button" data-act="gate-lang" data-val="ar" class="is-on">العربية</button><button type="button" data-act="gate-lang" data-val="en">English</button></div></div>' +
+      '<div class="field"><label>' + T('رمز اختياري (٤ أرقام أو أكثر)') + '</label><input class="input" name="pass" type="password" inputmode="numeric" autocomplete="new-password" maxlength="24"></div>' +
+      '<div class="field"><label>' + T('تأكيد الرمز') + '</label><input class="input" name="pass2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="24"></div>' +
+      '</div>' +
+      '<div id="gate-err" class="small" style="color:var(--bad);margin-top:10px;min-height:18px"></div>' +
+      '<button class="btn primary block" type="submit" style="margin-top:8px">' + T('ابدأ') + '</button>' +
+      '</form>' +
+      '<div class="gate-foot">' + T('الرمز بيقفل التطبيق على الجهاز ده بس. الحساب على أكتر من جهاز محتاج سيرفر — التحويل جاهز في الخطة.') + '</div>' +
+      '</div></div>';
+  }
+
+  function lockHTML() {
+    return '<div class="gate"><div class="gate-card" style="max-width:360px">' +
+      '<div class="gate-mark">AH</div>' +
+      '<h1>' + T('أدخل الرمز للمتابعة') + '</h1>' +
+      '<p class="lead">' + esc((state.db.profile.name || '')) + '</p>' +
+      '<form id="lock-form">' +
+      '<input class="input" name="pass" type="password" inputmode="numeric" autocomplete="current-password" maxlength="24" autofocus style="text-align:center;letter-spacing:.4em;font-size:18px">' +
+      '<div id="lock-err" class="small" style="color:var(--bad);margin-top:8px;min-height:18px"></div>' +
+      '<button class="btn primary block" type="submit" style="margin-top:6px">' + T('دخول') + '</button>' +
+      '</form></div></div>';
+  }
+
+  /* ---------------- UI primitives ---------------- */
+  function ring(pct, opts) {
+    opts = opts || {};
+    var size = opts.size || 84, stroke = opts.stroke || 7;
+    var r = (size - stroke) / 2, c = 2 * Math.PI * r;
+    var v = Math.max(0, Math.min(100, Math.round(pct || 0)));
+    var dash = c * v / 100;
+    var label = opts.label != null ? opts.label : v + '%';
+    var cap = opts.cap ? '<div class="ring-cap">' + esc(opts.cap) + '</div>' : '';
+    return '<div class="ring-wrap" style="width:' + size + 'px;height:' + size + 'px">' +
+      '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" style="transform:rotate(-90deg)">' +
+      '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="' + stroke + '"/>' +
+      (v > 0 ? '<circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="url(#goldGrad)" stroke-width="' + stroke + '" stroke-linecap="round" stroke-dasharray="' + dash + ' ' + (c - dash) + '"/>' : '') +
+      '<defs><linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2c07d"/><stop offset="1" stop-color="#c79a45"/></linearGradient></defs>' +
+      '</svg>' +
+      '<div class="ring-center"><div><div class="ring-big num">' + esc(label) + '</div>' + cap + '</div></div>' +
+      '</div>';
+  }
+  App.ring = ring;
+
+  function bars(data, opts) {
+    opts = opts || {};
+    var w = opts.w || 260, h = opts.h || 74, gap = 6;
+    var n = data.length || 1;
+    var bw = (w - gap * (n - 1)) / n;
+    var max = Math.max(1, Math.max.apply(null, data.map(function (d) { return d.value; })));
+    var barsHTML = data.map(function (d, i) {
+      var bh = Math.max(2, Math.round((d.value / max) * (h - 16)));
+      var x = i * (bw + gap);
+      var y = h - bh;
+      return '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="3" fill="' + (d.hot ? '#d9b26a' : 'rgba(217,178,106,.32)') + '"></rect>' +
+        (d.label ? '<text x="' + (x + bw / 2) + '" y="' + (h + 10) + '" text-anchor="middle">' + esc(d.label) + '</text>' : '');
+    }).join('');
+    return '<svg class="chart" viewBox="0 0 ' + w + ' ' + (h + 14) + '" preserveAspectRatio="none" style="height:' + (h + 14) + 'px">' + barsHTML + '</svg>';
+  }
+  App.bars = bars;
+
+  function bdi(x) { return '<bdi>' + esc(x) + '</bdi>'; }
+  App.bdi = bdi;
+
+  function dur(min) {
+    min = Number(min) || 0;
+    if (!min) return '<span dir="ltr" class="num">—</span>';
+    var h = Math.floor(min / 60), m = min % 60;
+    var txt = lang === 'en'
+      ? ((h ? h + 'h ' : '') + (m ? m + 'm' : '')).trim()
+      : L.fmtDuration(min);
+    return '<span dir="ltr" class="num">' + esc(txt) + '</span>';
+  }
+  App.dur = dur;
+
+  function emptyState(icon, title, sub, action) {
+    return '<div class="empty"><div class="empty-ico">' + ico(icon, 21) + '</div>' +
+      '<b>' + esc(title) + '</b><p>' + esc(sub || '') + '</p>' + (action || '') + '</div>';
+  }
+  App.emptyState = emptyState;
+
+  function chip(text, cls, icon) {
+    return '<span class="chip ' + (cls || '') + '">' + (icon ? ico(icon, 12) : '') + esc(text) + '</span>';
+  }
+  App.chip = chip;
+
+  /* ---------------- modal ---------------- */
+  function openModal(html) {
+    var root = $('#modal-root');
+    root.innerHTML = '<div class="overlay" data-act="overlay"><div class="modal" role="dialog" aria-modal="true">' + html + '</div></div>';
+    document.body.style.overflow = 'hidden';
+    var first = root.querySelector('input,textarea,select,button');
+    if (first && window.matchMedia('(min-width:861px)').matches) setTimeout(function () { first.focus(); }, 40);
+  }
+  function closeModal() {
+    $('#modal-root').innerHTML = '';
+    document.body.style.overflow = '';
+    state.ui.editor = null;
+  }
+  App.openModal = openModal; App.closeModal = closeModal;
+
+  /* ---------------- drag & drop (pointer based, works on touch) ---------------- */
+  var drag = null;
+  function dragStart(e) {
+    var handle = e.target.closest('[data-drag]');
+    if (!handle) return;
+    var row = handle.closest('[data-task-id]');
+    if (!row) return;
+    e.preventDefault();
+    drag = { id: row.dataset.taskId, row: row, x: e.clientX, y: e.clientY, active: false, target: null };
+    document.addEventListener('pointermove', dragMove, { passive: false });
+    document.addEventListener('pointerup', dragEnd);
+    document.addEventListener('pointercancel', dragEnd);
+  }
+  function dragMove(e) {
+    if (!drag) return;
+    if (!drag.active) {
+      if (Math.abs(e.clientY - drag.y) + Math.abs(e.clientX - drag.x) < 7) return;
+      drag.active = true;
+      drag.row.classList.add('is-dragging');
+      document.body.style.userSelect = 'none';
+    }
+    e.preventDefault();
+    var el = document.elementFromPoint(e.clientX, e.clientY);
+    if (!el) return;
+    var dayCol = el.closest('[data-drop-day]');
+    var rowEl = el.closest('[data-task-id]');
+    $$('.drop-target').forEach(function (n) { n.classList.remove('drop-target'); });
+    if (dayCol) { dayCol.classList.add('drop-target'); drag.target = { type: 'day', el: dayCol, day: dayCol.dataset.dropDay }; }
+    else if (rowEl && rowEl.dataset.taskId !== drag.id) { rowEl.classList.add('drop-target'); drag.target = { type: 'row', el: rowEl, id: rowEl.dataset.taskId }; }
+    else drag.target = null;
+  }
+  function dragEnd() {
+    document.removeEventListener('pointermove', dragMove);
+    document.removeEventListener('pointerup', dragEnd);
+    document.removeEventListener('pointercancel', dragEnd);
+    if (!drag) return;
+    var d = drag; drag = null;
+    document.body.style.userSelect = '';
+    if (d.row) d.row.classList.remove('is-dragging');
+    $$('.drop-target').forEach(function (n) { n.classList.remove('drop-target'); });
+    if (!d.active || !d.target) return;
+    var task = getTask(d.id);
+    if (!task) return;
+    if (d.target.type === 'day') {
+      if (task.date === d.target.day) return;
+      task.date = d.target.day;
+      task.updatedAt = isoNow();
+      renumber(task.date); renumber(d.target.day === task.date ? task.date : null);
+      save();
+      render();
+      toast(T('تم النقل إلى ') + fmtShort(task.date));
+    } else {
+      var other = getTask(d.target.id);
+      if (!other) return;
+      if (other.date !== task.date) {
+        task.date = other.date;
+        renumber(task.date);
+        save(); render(); return;
+      }
+      var list = L.sortTasks(state.db.tasks.filter(function (t) { return t.date === task.date; }));
+      var from = list.findIndex(function (t) { return t.id === task.id; });
+      var to = list.findIndex(function (t) { return t.id === other.id; });
+      if (from < 0 || to < 0) return;
+      list.splice(to, 0, list.splice(from, 1)[0]);
+      list.forEach(function (t, i) { t.order = i; });
+      save(); render();
+    }
+  }
+  function renumber(day) {
+    if (!day) return;
+    L.sortTasks(state.db.tasks.filter(function (t) { return t.date === day; })).forEach(function (t, i) { t.order = i; });
+  }
+
+  /* ---------------- data helpers ---------------- */
+  function getTask(id) { return state.db.tasks.filter(function (t) { return t.id === id; })[0] || null; }
+  function delTask(id) {
+    state.db.tasks = state.db.tasks.filter(function (t) { return t.id !== id; });
+    save();
+  }
+  function weekObj(key) {
+    var wk = L.weekStartKey(key, state.db.profile.weekStart);
+    if (!state.db.weeks[wk]) state.db.weeks[wk] = { objective: '', review: {} };
+    return { key: wk, obj: state.db.weeks[wk] };
+  }
+  function monthObj(mk) {
+    if (!state.db.months[mk]) state.db.months[mk] = { goals: [], review: {} };
+    var m = state.db.months[mk];
+    m.goals = Array.isArray(m.goals) ? m.goals : [];
+    m.review = m.review || {};
+    return m;
+  }
+  App.getTask = getTask; App.delTask = delTask; App.weekObj = weekObj; App.monthObj = monthObj;
+  App.isoNow = isoNow; App.nowMin = nowMin;
+
+  /* ---------------- global events ---------------- */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var act = el.dataset.act;
+    if (act === 'overlay' && e.target === el) { closeModal(); return; }
+    if (App.actions[act]) { e.preventDefault(); App.actions[act](el, e); }
+  });
+
+  document.addEventListener('pointerdown', dragStart, { passive: false });
+
+  window.addEventListener('hashchange', render);
+
+  /* ---------------- after render ---------------- */
+  function afterRender() {
+    var g = $('#gate-form');
+    if (g) {
+      g.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var fd = new FormData(g);
+        var name = String(fd.get('name') || '').trim();
+        var p1 = String(fd.get('pass') || ''), p2 = String(fd.get('pass2') || '');
+        var err = $('#gate-err');
+        if (!name) { err.textContent = T('اكتب اسمك'); return; }
+        if (p1 && p1.length < 4) { err.textContent = T('رمز قصير'); return; }
+        if (p1 !== p2) { err.textContent = T('الرمز لا يطابق'); return; }
+        var db = state.db || defaultDB(name);
+        db.profile.name = name;
+        db.profile.onboarded = true;
+        state.db = db;
+        var done = function () {
+          save({ silent: true });
+          state.locked = false;
+          App.go('/dashboard');
+          render();
+        };
+        if (p1) {
+          var salt = randHex(16);
+          hashPass(p1, salt).then(function (h) {
+            db.profile.passcode = { salt: salt, hash: h, at: isoNow() };
+            done();
+          });
+        } else done();
+      });
+    }
+    var lf = $('#lock-form');
+    if (lf) {
+      lf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var val = String(new FormData(lf).get('pass') || '');
+        var pc = state.db.profile.passcode;
+        hashPass(val, pc.salt).then(function (h) {
+          if (h === pc.hash) { state.locked = false; render(); }
+          else { $('#lock-err').textContent = T('رمز غلط'); }
+        });
+      });
+      var inp = lf.querySelector('input');
+      if (inp) setTimeout(function () { inp.focus(); }, 60);
+    }
+  }
+  App.afterRender = afterRender;
+
+  /* live-bound inputs: write straight into the db, no re-render */
+  function bindLive() {
+    document.addEventListener('input', function (e) {
+      var el = e.target.closest('[data-live]');
+      if (!el) return;
+      setPath(el.dataset.live, el.value, el);
+    });
+    document.addEventListener('change', function (e) {
+      var el = e.target.closest('[data-live]');
+      if (!el) return;
+      setPath(el.dataset.live, el.value, el);
+    });
+  }
+  function setPath(path, value, el) {
+    // path examples: reviews.2026-12-23.a1  |  weeks.2026-12-19.objective
+    var parts = path.split('.');
+    var obj = state.db;
+    for (var i = 0; i < parts.length - 1; i++) {
+      if (obj[parts[i]] == null) obj[parts[i]] = {};
+      obj = obj[parts[i]];
+    }
+    obj[parts[parts.length - 1]] = value;
+    save({ silent: true });
+    if (el && el.dataset.liveFlag) {
+      var flag = $('#' + el.dataset.liveFlag);
+      if (flag) { flag.textContent = '✓'; flag.style.opacity = '1'; setTimeout(function () { flag.style.opacity = '.4'; }, 1200); }
+    }
+  }
+  App.setPath = setPath;
+
+  /* ---------------- boot ---------------- */
+  App.boot = function () {
+    bindLive();
+    var db = load();
+    if (!db) { state.db = defaultDB(''); state.db.profile.onboarded = false; }
+    else {
+      state.db = db;
+      state.locked = !!(db.profile.passcode && db.profile.onboarded);
+    }
+    state.ui.calMonth = L.monthKey(L.todayKey());
+    state.ui.reviewDay = L.todayKey();
+    render();
+  };
+
+  App.actions = App.actions || {};
+  App.views = App.views || {};
+})();

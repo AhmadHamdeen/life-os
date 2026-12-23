@@ -1,0 +1,637 @@
+/* ============================================================
+   MY LIFE OS — views-c.js
+   review, settings, task editor, actions, boot
+   ============================================================ */
+(function () {
+  'use strict';
+  var App = window.App, L = window.LOS;
+  var T = App.T, esc = App.esc, ico = App.ico, num = App.num;
+  var state = App.state;
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+
+  /* ---------------- review ---------------- */
+  var DAILY = [
+    ['a1', 'ماذا أنجزت اليوم؟ (١)'],
+    ['a2', 'ماذا أنجزت اليوم؟ (٢)'],
+    ['a3', 'ماذا أنجزت اليوم؟ (٣)'],
+    ['failed', 'ما لم تنجزه ولماذا؟'],
+    ['distractions', 'ما الذي شتتك؟'],
+    ['learned', 'ماذا تعلمت اليوم؟'],
+    ['improve', 'ما الذي ستحسّنه غدًا؟']
+  ];
+  var WEEKLY = [
+    ['wentWell', 'ما الذي سار جيدًا؟'],
+    ['didntGo', 'ما الذي لم يسر جيدًا؟'],
+    ['goalsAchieved', 'أي أهداف حققتها؟'],
+    ['habitsNeed', 'أي عادات تحتاج تحسين؟'],
+    ['priorities', 'أولويات الأسبوع القادم']
+  ];
+  var MONTHLY = [
+    ['wentWell', 'ما الذي سار جيدًا؟'],
+    ['didntGo', 'ما الذي لم يسر جيدًا؟'],
+    ['goalsAchieved', 'أي أهداف حققتها؟'],
+    ['habitsNeed', 'أي عادات تحتاج تحسين؟'],
+    ['priorities', 'أولويات الأسبوع القادم']
+  ];
+
+  App.views.review = function () {
+    var db = state.db, today = L.todayKey(), ws = db.profile.weekStart;
+    var tab = state.ui.reviewTab || 'daily';
+    if (!state.ui.reviewDay) state.ui.reviewDay = today;
+    if (!state.ui.reviewWeek) state.ui.reviewWeek = L.weekStartKey(today, ws);
+    if (!state.ui.reviewMonth) state.ui.reviewMonth = L.monthKey(today);
+
+    var tabs = [['daily', 'يومي'], ['weekly', 'أسبوعي'], ['monthly', 'شهري']].map(function (t) {
+      return '<button data-act="review-tab" data-val="' + t[0] + '" class="' + (tab === t[0] ? 'is-on' : '') + '">' + T(t[1]) + '</button>';
+    }).join('');
+
+    var body = '', head = '';
+    if (tab === 'daily') {
+      var d = state.ui.reviewDay;
+      var r = db.reviews[d] || {};
+      head = '<div class="row"><button class="icon-btn" data-act="review-day-move" data-val="-1">' + ico('right', 16) + '</button>' +
+        '<b style="font-size:13.5px">' + esc(App.fmtDate(d)) + '</b>' +
+        '<button class="icon-btn" data-act="review-day-move" data-val="1">' + ico('left', 16) + '</button>' +
+        '<button class="btn sm ghost" data-act="review-day-today">' + T('اليوم') + '</button></div>';
+      var ach = ['a1', 'a2', 'a3'].map(function (k, i) {
+        return '<textarea class="input" rows="1" style="margin-top:' + (i ? '6px' : '0') + '" data-live="reviews.' + d + '.' + k + '" placeholder="' + esc(T('إنجاز')) + ' ' + num(i + 1) + '">' + esc(r[k] || '') + '</textarea>';
+      }).join('');
+      body = '<div class="review-q"><label>' + T('ماذا أنجزت اليوم؟ (٣ حاجات)') + '</label>' + ach + '</div>' +
+        DAILY.slice(3).map(function (f) {
+          return '<div class="review-q"><label>' + T(f[1]) + '</label>' +
+            '<textarea class="input" rows="2" data-live="reviews.' + d + '.' + f[0] + '" placeholder="—">' + esc(r[f[0]] || '') + '</textarea></div>';
+        }).join('');
+    } else if (tab === 'weekly') {
+      var wk = state.ui.reviewWeek;
+      var w = App.weekObj(wk);
+      var wr = w.obj.review || {};
+      head = '<div class="row"><button class="icon-btn" data-act="review-week-move" data-val="-7">' + ico('right', 16) + '</button>' +
+        '<b style="font-size:13.5px">' + esc(App.fmtShort(wk)) + ' — ' + esc(App.fmtShort(L.addDays(wk, 6))) + '</b>' +
+        '<button class="icon-btn" data-act="review-week-move" data-val="7">' + ico('left', 16) + '</button>' +
+        '<button class="btn sm ghost" data-act="review-week-today">' + T('هذا الأسبوع') + '</button></div>';
+      body = WEEKLY.map(function (f) {
+        return '<div class="review-q"><label>' + T(f[1]) + '</label>' +
+          '<textarea class="input" rows="2" data-live="weeks.' + w.key + '.review.' + f[0] + '" placeholder="—">' + esc(wr[f[0]] || '') + '</textarea></div>';
+      }).join('');
+    } else {
+      var mk = state.ui.reviewMonth;
+      var m = App.monthObj(mk);
+      head = '<div class="row"><button class="icon-btn" data-act="review-month-move" data-val="-1">' + ico('right', 16) + '</button>' +
+        '<b style="font-size:13.5px">' + esc(App.fmtMonth(mk)) + '</b>' +
+        '<button class="icon-btn" data-act="review-month-move" data-val="1">' + ico('left', 16) + '</button>' +
+        '<button class="btn sm ghost" data-act="review-month-today">' + T('هذا الشهر') + '</button></div>';
+      body = MONTHLY.map(function (f) {
+        return '<div class="review-q"><label>' + T(f[1]) + '</label>' +
+          '<textarea class="input" rows="2" data-live="months.' + mk + '.review.' + f[0] + '" placeholder="—">' + esc(m.review[f[0]] || '') + '</textarea></div>';
+      }).join('');
+    }
+
+    return '<div class="page-head"><div><h1>' + T('المراجعة') + '</h1>' +
+      '<div class="page-sub">' + T('الكتابة هي اللي بتحوّل اليوم لتجربة مستفادة') + '</div></div></div>' +
+      '<div class="tabs">' + tabs + '</div>' +
+      '<div class="card"><div class="card-head">' + head + '<span class="tiny dim">' + T('بيتحفظ تلقائيًا') + '</span></div>' +
+      body + '</div>';
+  };
+
+  /* ---------------- settings ---------------- */
+  App.views.settings = function () {
+    var db = state.db, p = db.profile;
+    var bytes = 0;
+    try { bytes = new Blob([JSON.stringify(db)]).size; } catch (e) { bytes = JSON.stringify(db).length; }
+    var kb = (bytes / 1024).toFixed(1);
+
+    return '' +
+      '<div class="page-head"><div><h1>' + T('الإعدادات') + '</h1>' +
+      '<div class="page-sub">' + T('بياناتك على جهازك') + '</div></div></div>' +
+      '<div class="grid g-2">' +
+
+      '<div class="card"><div class="card-head"><div class="card-title">' + T('الحساب') + '</div></div>' +
+      '<div class="field" style="margin-bottom:12px"><label>' + T('الاسم') + '</label>' +
+      '<input class="input" data-live="profile.name" value="' + esc(p.name || '') + '" maxlength="40"></div>' +
+      '<div class="field" style="margin-bottom:12px"><label>' + T('اللغة') + '</label>' +
+      '<div class="seg"><button data-act="lang-set" data-val="ar" class="' + (p.lang !== 'en' ? 'is-on' : '') + '">العربية</button>' +
+      '<button data-act="lang-set" data-val="en" class="' + (p.lang === 'en' ? 'is-on' : '') + '">English</button></div></div>' +
+      '<div class="field"><label>' + T('بداية الأسبوع') + '</label>' +
+      '<select class="input" data-live="profile.weekStart">' +
+      '<option value="6"' + (String(p.weekStart) === '6' ? ' selected' : '') + '>' + T('السبت') + '</option>' +
+      '<option value="0"' + (String(p.weekStart) === '0' ? ' selected' : '') + '>' + T('الأحد') + '</option>' +
+      '<option value="1"' + (String(p.weekStart) === '1' ? ' selected' : '') + '>' + T('الاثنين') + '</option>' +
+      '</select></div></div>' +
+
+      '<div class="card"><div class="card-head"><div class="card-title">' + T('الأمان') + '</div></div>' +
+      '<div class="small muted" style="margin-bottom:12px">' + T('الرمز بيقفل التطبيق على الجهاز ده. التطبيق مش بيبعت بياناتك لأي سيرفر.') + '</div>' +
+      (p.passcode
+        ? '<div class="row"><button class="btn" data-act="change-pass">' + ico('lock', 15) + T('تغيير الرمز') + '</button>' +
+        '<button class="btn danger" data-act="remove-pass">' + T('إزالة الرمز') + '</button>' +
+        '<button class="btn ghost" data-act="lock-now">' + T('قفل الآن') + '</button></div>'
+        : '<button class="btn primary" data-act="change-pass">' + ico('lock', 15) + T('تعيين رمز') + '</button>') +
+      '</div>' +
+
+      '<div class="card"><div class="card-head"><div class="card-title">' + T('البيانات') + '</div>' +
+      '<span class="card-sub num">' + kb + ' KB</span></div>' +
+      '<div class="row" style="gap:8px">' +
+      '<button class="btn" data-act="export-json">' + ico('download', 15) + T('تصدير نسخة احتياطية') + '</button>' +
+      '<button class="btn" data-act="import-json">' + ico('upload', 15) + T('استيراد نسخة') + '</button>' +
+      '<button class="btn" data-act="export-csv">' + ico('download', 15) + T('تصدير CSV') + '</button>' +
+      '</div>' +
+      '<div class="divider"></div>' +
+      '<div class="small muted" style="margin-bottom:10px">' + T('النسخة الاحتياطية بتحفظ كل حاجة: المهام، الخطط، الأهداف، والمراجعات. نزّلها كل فترة — لو مسحت بيانات المتصفح البيانات بتضيع.') + '</div>' +
+      '<button class="btn danger" data-act="reset-data">' + ico('trash', 15) + T('مسح كل البيانات') + '</button>' +
+      '<input type="file" id="import-file" accept="application/json,.json" style="display:none">' +
+      '</div>' +
+
+      '<div class="card"><div class="card-head"><div class="card-title">' + T('حول') + '</div>' +
+      '<span class="card-sub">v1 · ' + T('المرحلة الأولى') + '</span></div>' +
+      '<div class="small muted" style="line-height:1.9">' + T('MY LIFE OS نسخة أولى شغالة على جهازك: مهام، تخطيط يومي وأسبوعي وشهري، أهداف شهرية، سكور التزام، ومراجعات.') + '</div>' +
+      '<div class="divider"></div>' +
+      '<div class="tiny dim" style="line-height:1.9">' +
+      '<b class="gold">' + T('المرحلة التانية') + ':</b> ' + T('العادات وسلسلتها، وأهداف الحياة بالتصنيفات الستة.') + '<br>' +
+      '<b class="gold">' + T('المرحلة التالتة') + ':</b> ' + T('تحليلات أعمق وتقارير شهرية.') + '<br>' +
+      '<b class="gold">' + T('المرحلة الرابعة') + ':</b> ' + T('تنبيهات ومساعد شخصي.') +
+      '</div>' +
+      '<div class="divider"></div>' +
+      '<div class="tiny dim">' + T('للحساب على أكتر من جهاز: التحويل لسيرفر جاهز في الخطة، ومحتاج حساب استضافة وداتابيز.') + '</div>' +
+      '</div>' +
+
+      '</div>';
+  };
+
+  /* ---------------- task editor ---------------- */
+  function openEditor(task, defaults) {
+    var db = state.db;
+    var t = task || {
+      id: null, title: '', category: 'work', priority: 'medium',
+      date: (defaults && defaults.date) || L.todayKey(), start: '', end: '',
+      estimateMin: '', actualMin: '', deadline: '', notes: '', status: 'todo', subtasks: []
+    };
+    var mk = L.monthKey(t.date || L.todayKey());
+    var goals = (db.months[mk] && db.months[mk].goals) || [];
+    var lifeGoals = (db.goals || []).filter(function (g) { return g.status !== 'archived'; });
+    var opts = function (map, val) {
+      return Object.keys(map).map(function (k) {
+        return '<option value="' + k + '"' + (val === k ? ' selected' : '') + '>' + esc(T(map[k])) + '</option>';
+      }).join('');
+    };
+    var subs = (t.subtasks || []).map(function (s) {
+      return '<div class="sub-row row" style="gap:6px;margin-bottom:6px" data-sid="' + s.id + '">' +
+        '<input type="checkbox" class="sub-done"' + (s.done ? ' checked' : '') + '>' +
+        '<input class="input sub-title" style="flex:1" value="' + esc(s.title) + '">' +
+        '<button type="button" class="icon-btn danger" data-act="del-sub-row">' + ico('x', 14) + '</button></div>';
+    }).join('');
+
+    var html = '<form id="task-form">' +
+      '<div class="modal-head"><h3>' + (t.id ? T('تعديل المهمة') : T('مهمة جديدة')) + '</h3>' +
+      '<button type="button" class="icon-btn" data-act="close-modal">' + ico('x', 16) + '</button></div>' +
+      '<div class="form-grid">' +
+      '<div class="field full"><label>' + T('العنوان') + '</label>' +
+      '<input class="input" name="title" required maxlength="160" value="' + esc(t.title) + '" placeholder="' + esc(T('مهمة جديدة')) + '"></div>' +
+      '<div class="field"><label>' + T('التصنيف') + '</label><select class="input" name="category">' + opts({
+        work: 'عمل', study: 'دراسة', health: 'صحة', family: 'عائلة', personal: 'شخصي', finance: 'مالي', training: 'تدريب'
+      }, t.category) + '</select></div>' +
+      '<div class="field"><label>' + T('الأولوية') + '</label><select class="input" name="priority">' + opts({
+        critical: 'حرجة', high: 'عالية', medium: 'متوسطة', low: 'منخفضة'
+      }, t.priority) + '</select></div>' +
+      '<div class="field"><label>' + T('التاريخ') + '</label><input class="input" type="date" name="date" value="' + esc(t.date || '') + '" required></div>' +
+      '<div class="field"><label>' + T('الحالة') + '</label><select class="input" name="status">' + opts({
+        todo: 'قيد التنفيذ', done: 'مكتمل', partial: 'جزئية', postponed: 'مؤجلة', missed: 'فائتة'
+      }, t.status) + '</select></div>' +
+      '<div class="field"><label>' + T('البداية') + '</label><input class="input" type="time" name="start" value="' + esc(t.start || '') + '"></div>' +
+      '<div class="field"><label>' + T('النهاية') + '</label><input class="input" type="time" name="end" value="' + esc(t.end || '') + '"></div>' +
+      '<div class="field"><label>' + T('المدة المتوقعة (دقيقة)') + '</label><input class="input" type="number" min="0" step="5" name="estimateMin" value="' + esc(t.estimateMin || '') + '"></div>' +
+      '<div class="field"><label>' + T('الوقت الفعلي (دقيقة)') + '</label><input class="input" type="number" min="0" step="5" name="actualMin" value="' + esc(t.actualMin || '') + '"></div>' +
+      '<div class="field"><label>' + T('الموعد النهائي') + '</label><input class="input" type="date" name="deadline" value="' + esc(t.deadline || '') + '"></div>' +
+      (goals.length ? '<div class="field"><label>' + T('مرتبط بهدف الشهر') + '</label><select class="input" name="goalId">' +
+        '<option value="">' + T('بدون') + '</option>' + goals.map(function (g) {
+          return '<option value="' + g.id + '"' + (t.goalId === g.id ? ' selected' : '') + '>' + esc(g.title) + '</option>';
+        }).join('') + '</select></div>' : '') +
+      (lifeGoals.length ? '<div class="field"><label>' + T('مرتبط بهدف الحياة') + '</label><select class="input" name="lifeGoalId">' +
+        '<option value="">' + T('بدون') + '</option>' + lifeGoals.map(function (g) {
+          return '<option value="' + g.id + '"' + (t.lifeGoalId === g.id ? ' selected' : '') + '>' + esc(g.title) + '</option>';
+        }).join('') + '</select></div>' : '') +
+      '<div class="field full"><label>' + T('ملاحظات') + '</label><textarea class="input" name="notes" rows="2">' + esc(t.notes || '') + '</textarea></div>' +
+      '<div class="field full"><label>' + T('مهام فرعية') + '</label><div id="sub-list">' + subs + '</div>' +
+      '<button type="button" class="btn sm ghost" data-act="add-sub-row" style="align-self:flex-start">' + ico('plus', 14) + T('إضافة') + '</button></div>' +
+      '</div>' +
+      '<div class="modal-foot">' +
+      '<button class="btn primary" type="submit">' + T('حفظ') + '</button>' +
+      '<button class="btn ghost" type="button" data-act="close-modal">' + T('إلغاء') + '</button>' +
+      (t.id ? '<button class="btn danger" type="button" data-act="del-task" data-id="' + t.id + '">' + T('حذف') + '</button>' : '') +
+      '</div></form>';
+
+    state.ui.editor = { id: t.id };
+    App.openModal(html);
+    var form = $('#task-form');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      saveTaskFromForm(form, t);
+    });
+  }
+  App.openEditor = openEditor;
+
+  function saveTaskFromForm(form, original) {
+    var fd = new FormData(form);
+    var subs = $$('.sub-row', form).map(function (row, i) {
+      var titleEl = $('.sub-title', row);
+      return {
+        id: row.dataset.sid || L.uid('s'),
+        title: (titleEl ? titleEl.value : '').trim(),
+        done: !!($('.sub-done', row) || {}).checked
+      };
+    }).filter(function (s) { return s.title; });
+
+    var data = {
+      title: String(fd.get('title') || '').trim(),
+      category: fd.get('category') || 'work',
+      priority: fd.get('priority') || 'medium',
+      date: fd.get('date') || L.todayKey(),
+      status: fd.get('status') || 'todo',
+      start: fd.get('start') || '',
+      end: fd.get('end') || '',
+      estimateMin: Number(fd.get('estimateMin')) || 0,
+      actualMin: Number(fd.get('actualMin')) || 0,
+      deadline: fd.get('deadline') || '',
+      notes: String(fd.get('notes') || ''),
+      goalId: fd.get('goalId') || '',
+      lifeGoalId: fd.get('lifeGoalId') || '',
+      subtasks: subs,
+      updatedAt: App.isoNow()
+    };
+    if (!data.title) return;
+    var db = state.db;
+    if (original && original.id) {
+      var t = App.getTask(original.id);
+      if (t) {
+        Object.assign(t, data);
+        if (data.status === 'done' && !t.completedAt) t.completedAt = App.isoNow();
+        if (data.status !== 'done') t.completedAt = null;
+      }
+    } else {
+      var nt = Object.assign({ id: L.uid('t'), createdAt: App.isoNow(), order: 999 }, data);
+      if (nt.status === 'done') nt.completedAt = App.isoNow();
+      db.tasks.push(nt);
+    }
+    App.save();
+    App.closeModal();
+    App.render();
+    App.toast(T('تم الحفظ'));
+  }
+
+  /* ---------------- generic form modal ---------------- */
+  function formModal(title, bodyHTML, onSave, extra) {
+    var html = '<form id="mini-form"><div class="modal-head"><h3>' + esc(title) + '</h3>' +
+      '<button type="button" class="icon-btn" data-act="close-modal">' + ico('x', 16) + '</button></div>' +
+      bodyHTML +
+      '<div class="modal-foot"><button class="btn primary" type="submit">' + T('حفظ') + '</button>' +
+      '<button class="btn ghost" type="button" data-act="close-modal">' + T('إلغاء') + '</button>' +
+      (extra || '') + '</div></form>';
+    App.openModal(html);
+    $('#mini-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      onSave(new FormData(e.target));
+    });
+  }
+  App.formModal = formModal;
+
+  function confirmModal(title, text, onYes) {
+    var html = '<div class="modal-head"><h3>' + esc(title) + '</h3>' +
+      '<button class="icon-btn" data-act="close-modal">' + ico('x', 16) + '</button></div>' +
+      '<div class="small muted">' + esc(text) + '</div>' +
+      '<div class="modal-foot"><button class="btn danger" id="confirm-yes">' + T('نعم') + '</button>' +
+      '<button class="btn ghost" data-act="close-modal">' + T('إلغاء') + '</button></div>';
+    App.openModal(html);
+    $('#confirm-yes').addEventListener('click', function () { onYes(); });
+  }
+  App.confirmModal = confirmModal;
+
+  /* ---------------- download / import ---------------- */
+  function download(name, content, mime) {
+    try {
+      var blob = new Blob([content], { type: mime });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    } catch (e) { App.toast(T('تعذّر التصدير')); }
+  }
+
+  function tasksCsv() {
+    var db = state.db;
+    var rows = [['date', 'start', 'end', 'title', 'category', 'priority', 'status', 'estimate_min', 'actual_min', 'deadline', 'goal', 'notes', 'subtasks_done', 'subtasks_total']];
+    L.sortTasks(db.tasks).forEach(function (t) {
+      var g = '';
+      Object.keys(db.months).forEach(function (mk) {
+        (db.months[mk].goals || []).forEach(function (x) { if (x.id === t.goalId) g = x.title; });
+      });
+      var sc = (t.subtasks || []).filter(function (s) { return s.done; }).length;
+      rows.push([t.date, t.start || '', t.end || '', t.title, App.catLabel(t.category), App.priLabel(t.priority),
+        App.statusLabel(t.status), t.estimateMin || '', t.actualMin || '', t.deadline || '', g, t.notes || '',
+        sc, (t.subtasks || []).length]);
+    });
+    return '\uFEFF' + L.toCsv(rows);
+  }
+
+  /* ---------------- actions ---------------- */
+  var A = App.actions;
+  A['nav'] = function (el) { App.go('/' + el.dataset.to); };
+  A['lang-toggle'] = function () {
+    state.db.profile.lang = state.db.profile.lang === 'en' ? 'ar' : 'en';
+    App.save({ silent: true });
+    App.render();
+  };
+  A['lang-set'] = function (el) {
+    state.db.profile.lang = el.dataset.val === 'en' ? 'en' : 'ar';
+    App.save({ silent: true });
+    App.render();
+  };
+  A['gate-lang'] = function (el) {
+    state.db.profile.lang = el.dataset.val === 'en' ? 'en' : 'ar';
+    var nm = $('#gate-form') && $('[name=name]', $('#gate-form'));
+    state.ui.gateName = nm ? nm.value : '';
+    App.render();
+  };
+  A['lock-now'] = function () {
+    if (!state.db.profile.passcode) return;
+    state.locked = true;
+    App.render();
+  };
+
+  A['add-task'] = function (el) { openEditor(null, { date: el.dataset.date || L.todayKey() }); };
+  A['edit-task'] = function (el) {
+    var t = App.getTask(el.dataset.id);
+    if (t) openEditor(t);
+  };
+  A['toggle-task'] = function (el) {
+    var t = App.getTask(el.dataset.id);
+    if (!t) return;
+    if (t.status === 'done') { t.status = 'todo'; t.completedAt = null; }
+    else { t.status = 'done'; t.completedAt = App.isoNow(); }
+    t.updatedAt = App.isoNow();
+    App.save();
+    App.render();
+  };
+  A['subtask-toggle'] = function (el) {
+    var t = App.getTask(el.dataset.id);
+    if (!t) return;
+    var s = (t.subtasks || []).filter(function (x) { return x.id === el.dataset.sid; })[0];
+    if (!s) return;
+    s.done = !s.done;
+    App.save();
+    App.render();
+  };
+  A['del-task'] = function (el) {
+    var id = el.dataset.id;
+    App.confirmModal(T('حذف المهمة'), T('المهمة هتتشال نهائيًا من كل الخطط والمراجعات المرتبطة بها. مفيش رجوع.') + ' ' + T('متأكد؟'), function () {
+      App.delTask(id);
+      App.closeModal();
+      App.render();
+      App.toast(T('تم الحذف'));
+    });
+  };
+  A['close-modal'] = function () { App.closeModal(); };
+  A['add-sub-row'] = function () {
+    var list = $('#sub-list');
+    if (!list) return;
+    var row = document.createElement('div');
+    row.className = 'sub-row row';
+    row.style.cssText = 'gap:6px;margin-bottom:6px';
+    row.innerHTML = '<input type="checkbox" class="sub-done">' +
+      '<input class="input sub-title" style="flex:1" placeholder="' + esc(T('مهمة فرعية')) + '">' +
+      '<button type="button" class="icon-btn danger" data-act="del-sub-row">' + ico('x', 14) + '</button>';
+    list.appendChild(row);
+    var inp = row.querySelector('input.sub-title');
+    if (inp) inp.focus();
+  };
+  A['del-sub-row'] = function (el) {
+    var row = el.closest('.sub-row');
+    if (row) row.remove();
+  };
+
+  A['task-filter'] = function (el) { state.ui.taskFilter = el.dataset.val; App.render(); };
+  A['task-mode'] = function (el) { state.ui.taskMode = el.dataset.val; App.render(); };
+  A['quick-add'] = function (el) {
+    var inp = $('#quick-add');
+    if (!inp || !inp.value.trim()) return;
+    var t = {
+      id: L.uid('t'), title: inp.value.trim(), category: 'work', priority: 'medium',
+      date: el.dataset.date || L.todayKey(), start: '', end: '', estimateMin: 0,
+      status: 'todo', subtasks: [], notes: '', createdAt: App.isoNow(), order: 999
+    };
+    state.db.tasks.push(t);
+    App.save();
+    App.render();
+    var again = $('#quick-add');
+    if (again) again.focus();
+  };
+  A['cal-day'] = function (el) { App.go('/day/' + el.dataset.date); };
+  A['cal-prev'] = function () { state.ui.calMonth = L.addMonths(state.ui.calMonth, -1); App.render(); };
+  A['cal-next'] = function () { state.ui.calMonth = L.addMonths(state.ui.calMonth, 1); App.render(); };
+  A['day-move'] = function (el) {
+    var d = (state.route.p[0] && /^\d{4}-\d{2}-\d{2}$/.test(state.route.p[0])) ? state.route.p[0] : L.todayKey();
+    App.go('/day/' + L.addDays(d, Number(el.dataset.val)));
+  };
+  A['day-today'] = function () { App.go('/day/' + L.todayKey()); };
+  A['week-move'] = function (el) {
+    var start = L.weekStartKey(App.dateParam(state.route.p[0], L.todayKey()), state.db.profile.weekStart);
+    App.go('/week/' + L.addDays(start, Number(el.dataset.val)));
+  };
+  A['week-today'] = function () { App.go('/week/' + L.todayKey()); };
+  A['month-move'] = function (el) {
+    var mk = (state.route.p[0] && /^\d{4}-\d{2}$/.test(state.route.p[0])) ? state.route.p[0] : L.monthKey(L.todayKey());
+    App.go('/month/' + L.addMonths(mk, Number(el.dataset.val)));
+  };
+  A['month-today'] = function () { App.go('/month/' + L.monthKey(L.todayKey())); };
+
+  A['add-goal'] = function (el) {
+    var titleEl = $('#goal-title'), catEl = $('#goal-cat');
+    var title = titleEl ? titleEl.value.trim() : '';
+    if (!title) { App.toast(T('اكتب اسم الهدف')); return; }
+    var m = App.monthObj(el.dataset.month);
+    m.goals.push({ id: L.uid('g'), title: title, category: catEl ? catEl.value : 'work', milestones: [], createdAt: App.isoNow() });
+    App.save();
+    App.render();
+  };
+  A['del-goal'] = function (el) {
+    var mk = state.route.p[0];
+    var m = App.monthObj(mk);
+    var g = m.goals.filter(function (x) { return x.id === el.dataset.goal; })[0];
+    if (!g) return;
+    App.confirmModal(T('حذف الهدف'), T('الهدف ومراحله هيتشالوا. المهام المرتبطة بيه مش هتتشال.') + ' ' + T('متأكد؟'), function () {
+      m.goals = m.goals.filter(function (x) { return x.id !== g.id; });
+      App.save(); App.closeModal(); App.render();
+    });
+  };
+  A['add-milestone'] = function (el) {
+    var goalId = el.dataset.goal;
+    var mk = state.route.p[0] || L.monthKey(L.todayKey());
+    var slots = L.slotsInMonth(mk, state.db.profile.weekStart);
+    var sel = '';
+    for (var i = 1; i <= slots; i++) sel += '<option value="' + i + '">' + T('الأسبوع') + ' ' + num(i) + '</option>';
+    formModal(T('إضافة مرحلة'),
+      '<div class="field" style="margin-bottom:10px"><label>' + T('المرحلة') + '</label>' +
+      '<input class="input" name="title" required placeholder="' + esc(T('مرحلة')) + '"></div>' +
+      '<div class="field"><label>' + T('الأسبوع') + '</label><select class="input" name="week">' + sel + '</select></div>',
+      function (fd) {
+        var m = App.monthObj(mk);
+        var g = m.goals.filter(function (x) { return x.id === goalId; })[0];
+        if (!g) return;
+        g.milestones = g.milestones || [];
+        g.milestones.push({ id: L.uid('m'), title: String(fd.get('title') || '').trim(), week: Number(fd.get('week')) || 1, done: false });
+        App.save(); App.closeModal(); App.render();
+      });
+  };
+  A['toggle-milestone'] = function (el) {
+    var mk = state.route.p[0];
+    var m = App.monthObj(mk);
+    var g = m.goals.filter(function (x) { return x.id === el.dataset.goal; })[0];
+    if (!g) return;
+    var ms = (g.milestones || []).filter(function (x) { return x.id === el.dataset.ms; })[0];
+    if (!ms) return;
+    ms.done = !ms.done;
+    ms.doneAt = ms.done ? App.isoNow() : null;
+    App.save(); App.render();
+  };
+  A['del-milestone'] = function (el) {
+    var mk = state.route.p[0];
+    var m = App.monthObj(mk);
+    var g = m.goals.filter(function (x) { return x.id === el.dataset.goal; })[0];
+    if (!g) return;
+    g.milestones = (g.milestones || []).filter(function (x) { return x.id !== el.dataset.ms; });
+    App.save(); App.render();
+  };
+
+  A['review-tab'] = function (el) { state.ui.reviewTab = el.dataset.val; App.render(); };
+  A['review-day-move'] = function (el) { state.ui.reviewDay = L.addDays(state.ui.reviewDay || L.todayKey(), Number(el.dataset.val)); App.render(); };
+  A['review-day-today'] = function () { state.ui.reviewDay = L.todayKey(); App.render(); };
+  A['review-week-move'] = function (el) { state.ui.reviewWeek = L.addDays(state.ui.reviewWeek, Number(el.dataset.val)); App.render(); };
+  A['review-week-today'] = function () { state.ui.reviewWeek = L.weekStartKey(L.todayKey(), state.db.profile.weekStart); App.render(); };
+  A['review-month-move'] = function (el) { state.ui.reviewMonth = L.addMonths(state.ui.reviewMonth, Number(el.dataset.val)); App.render(); };
+  A['review-month-today'] = function () { state.ui.reviewMonth = L.monthKey(L.todayKey()); App.render(); };
+  A['open-review'] = function (el) {
+    state.ui.reviewTab = 'daily';
+    state.ui.reviewDay = el.dataset.date || L.todayKey();
+    App.go('/review');
+  };
+  A['review-week'] = function (el) {
+    state.ui.reviewTab = 'weekly';
+    state.ui.reviewWeek = el.dataset.week || L.weekStartKey(L.todayKey(), state.db.profile.weekStart);
+    App.go('/review');
+  };
+
+  A['export-json'] = function () {
+    var db = state.db;
+    var name = 'life-os-backup-' + L.todayKey() + '.json';
+    download(name, JSON.stringify(db, null, 2), 'application/json');
+    App.toast(T('تم تنزيل النسخة'));
+  };
+  A['export-csv'] = function () {
+    download('life-os-tasks-' + L.todayKey() + '.csv', tasksCsv(), 'text/csv;charset=utf-8');
+    App.toast(T('تم تنزيل الملف'));
+  };
+  A['import-json'] = function () {
+    var inp = $('#import-file');
+    if (inp) inp.click();
+  };
+  A['reset-data'] = function () {
+    App.confirmModal(T('مسح كل البيانات'), T('هيتشال كل حاجة: المهام والخطط والأهداف والمراجعات. نزّل نسخة احتياطية الأول لو محتاجها.') + ' ' + T('متأكد؟'), function () {
+      var name = state.db.profile.name;
+      state.db = App.defaultDB(name);
+      state.db.profile.onboarded = true;
+      state.db.profile.passcode = null;
+      App.save({ silent: true });
+      App.closeModal();
+      App.go('/dashboard');
+      App.render();
+      App.toast(T('تم المسح'));
+    });
+  };
+  A['change-pass'] = function () {
+    formModal(T(state.db.profile.passcode ? 'تغيير الرمز' : 'تعيين رمز'),
+      '<div class="field" style="margin-bottom:10px"><label>' + T('رمز اختياري (٤ أرقام أو أكثر)') + '</label>' +
+      '<input class="input" name="p1" type="password" inputmode="numeric" maxlength="24" required></div>' +
+      '<div class="field"><label>' + T('تأكيد الرمز') + '</label>' +
+      '<input class="input" name="p2" type="password" inputmode="numeric" maxlength="24" required></div>',
+      function (fd) {
+        var p1 = String(fd.get('p1') || ''), p2 = String(fd.get('p2') || '');
+        if (p1.length < 4) { App.toast(T('رمز قصير')); return; }
+        if (p1 !== p2) { App.toast(T('الرمز لا يطابق')); return; }
+        var salt = (function () {
+          var a = new Uint8Array(16);
+          (window.crypto || {}).getRandomValues ? window.crypto.getRandomValues(a) : a.forEach(function (_, i) { a[i] = Math.floor(Math.random() * 256); });
+          return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        })();
+        App.hashPass(p1, salt).then(function (h) {
+          state.db.profile.passcode = { salt: salt, hash: h, at: App.isoNow() };
+          App.save({ silent: true });
+          App.closeModal();
+          App.render();
+          App.toast(T('تم الحفظ'));
+        });
+      });
+  };
+  A['remove-pass'] = function () {
+    App.confirmModal(T('إزالة الرمز'), T('التطبيق هيفتح من غير رمز على الجهاز ده.') + ' ' + T('متأكد؟'), function () {
+      state.db.profile.passcode = null;
+      App.save({ silent: true });
+      App.closeModal();
+      App.render();
+    });
+  };
+
+  /* ---------------- extra listeners ---------------- */
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'task-q') {
+      var pos = e.target.value.length;
+      state.ui.taskQuery = e.target.value;
+      App.render();
+      var el = $('#task-q');
+      if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (err) { } }
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && $('#modal-root') && $('#modal-root').innerHTML) { App.closeModal(); return; }
+    if (e.key === 'Enter' && e.target && e.target.id === 'quick-add') {
+      e.preventDefault();
+      var btn = document.querySelector('[data-act="quick-add"]');
+      if (btn) App.actions['quick-add'](btn);
+      return;
+    }
+    if (e.key === 'Enter' && e.target && (e.target.id === 'goal-title')) {
+      e.preventDefault();
+      var gb = document.querySelector('[data-act="add-goal"]');
+      if (gb) App.actions['add-goal'](gb);
+    }
+  });
+
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'import-file' && e.target.files && e.target.files[0]) {
+      var file = e.target.files[0];
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var data = JSON.parse(String(reader.result));
+          if (!data || !data.profile || !Array.isArray(data.tasks)) throw new Error('bad');
+          App.confirmModal(T('استيراد نسخة'), T('النسخة هتستبدل كل البيانات الحالية على الجهاز ده.') + ' ' + T('متأكد؟'), function () {
+            data.v = 1;
+            state.db = data;
+            state.db.profile.onboarded = true;
+            App.save({ silent: true });
+            App.closeModal();
+            App.go('/dashboard');
+            App.render();
+            App.toast(T('تم الاستيراد'));
+          });
+        } catch (err) {
+          App.toast(T('الملف مش نسخة صحيحة'));
+        }
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+  });
+
+  /* boot moved to views-d.js (last script) */
+})();
