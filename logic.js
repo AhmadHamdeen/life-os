@@ -1,14 +1,14 @@
 /* ============================================================
-   MY LIFE OS — logic.js
-   Pure helpers: dates, weeks, months, stats, discipline score.
-   No DOM, no storage. Works in the browser (window.LOS) and in
-   Node (module.exports) so it can be unit-tested.
+   MY LIFE OS — logic.js  (v2: + habits + life goals)
+   Pure helpers: dates, weeks, months, stats, discipline score,
+   habit streaks/consistency, goal progress. No DOM, no storage.
+   Works in the browser (window.LOS) and in Node (module.exports).
    ============================================================ */
 (function (root) {
   'use strict';
 
   var DAY_MS = 86400000;
-  var GRACE_MIN = 10; // grace window for "on time"
+  var GRACE_MIN = 10;
 
   function pad(n) { return String(n).padStart(2, '0'); }
   function clamp(n, a, b) { return Math.min(b, Math.max(a, n)); }
@@ -20,7 +20,7 @@
   function parseKey(k) { var p = String(k).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
   function addDays(k, n) { var d = parseKey(k); d.setDate(d.getDate() + n); return keyOf(d); }
   function diffDays(a, b) { return Math.round((parseKey(b) - parseKey(a)) / DAY_MS); }
-  function weekdayOf(k) { return parseKey(k).getDay(); } // 0 Sun .. 6 Sat
+  function weekdayOf(k) { return parseKey(k).getDay(); }
 
   function weekStartKey(k, firstDay) {
     firstDay = firstDay == null ? 6 : firstDay;
@@ -45,7 +45,6 @@
     return d.getFullYear() + '-' + pad(d.getMonth() + 1);
   }
   function daysInMonth(mk) { var p = mk.split('-').map(Number); return new Date(p[0], p[1], 0).getDate(); }
-  // which week-slot of the month (1..5) a date falls in, given a week start day
   function weekSlotOfMonth(k, firstDay) {
     var first = monthKey(k) + '-01';
     var start = weekStartKey(first, firstDay);
@@ -68,7 +67,6 @@
   function minutesOfDay(now) { return now.getHours() * 60 + now.getMinutes(); }
 
   /* ---------- tasks ---------- */
-  // value of a task for completion maths
   function taskValue(t) {
     if (!t) return 0;
     if (t.status === 'done') return 1;
@@ -85,7 +83,7 @@
   function sortTasks(list) {
     var pr = { critical: 0, high: 1, medium: 2, low: 3 };
     return list.slice().sort(function (a, b) {
-      var sa = a.start == null ? 1 : 0, sb = b.start == null ? 1 : 0;
+      var sa = a.start == null || a.start === '' ? 1 : 0, sb = b.start == null || b.start === '' ? 1 : 0;
       if (sa !== sb) return sa - sb;
       if (sa === 0 && a.start !== b.start) return a.start < b.start ? -1 : 1;
       var pa = pr[a.priority] == null ? 2 : pr[a.priority];
@@ -111,7 +109,6 @@
       else pending++;
     });
     var total = list.length;
-    // schedule adherence over scheduled tasks whose window is over (or that are done)
     var evaluable = 0, points = 0;
     list.forEach(function (t) {
       var end = hhmmToMin(t.end);
@@ -129,17 +126,112 @@
       total: total, done: done, partial: partial, pending: pending,
       postponed: postponed, missed: missed,
       completion: total ? round(100 * value / total) : 0,
-      value: value,
-      plannedMin: plannedMin,
+      value: value, plannedMin: plannedMin,
       adherence: evaluable ? round(100 * points / evaluable) : null,
       adherenceCount: evaluable
     };
   }
 
-  /* ---------- discipline score ----------
-     weights follow the spec: tasks 40, habits 30, schedule 20, review 10.
-     A component that cannot be measured yet is excluded and the remaining
-     weights are renormalised, so the score stays a true 0..100. */
+  /* ---------- habits ---------- */
+  // cadence: 'daily' | 'weekly' | 'monthly'
+  function habitTarget(h) { return Math.max(1, Number(h && h.target) || 1); }
+  function habitPeriodDays(h, day, weekStart) {
+    if (h.cadence === 'weekly') return weekDayKeys(day, weekStart);
+    if (h.cadence === 'monthly') return monthDays(monthKey(day));
+    return [day];
+  }
+  function habitPeriodKey(h, day, weekStart) {
+    if (h.cadence === 'weekly') return 'W' + weekStartKey(day, weekStart);
+    if (h.cadence === 'monthly') return 'M' + monthKey(day);
+    return 'D' + day;
+  }
+  function habitCountIn(h, days) {
+    var log = (h && h.log) || {};
+    return days.filter(function (d) { return !!log[d]; }).length;
+  }
+  function habitPeriodCount(h, day, weekStart) {
+    return habitCountIn(h, habitPeriodDays(h, day, weekStart));
+  }
+  function habitPeriodMet(h, day, weekStart) {
+    return habitPeriodCount(h, day, weekStart) >= habitTarget(h);
+  }
+  // partial credit 0..1 for the period containing `day`
+  function habitValue(h, day, weekStart) {
+    return clamp(habitPeriodCount(h, day, weekStart) / habitTarget(h), 0, 1);
+  }
+  function prevPeriodAnchor(h, day, weekStart) {
+    if (h.cadence === 'weekly') return addDays(day, -7);
+    if (h.cadence === 'monthly') return addMonths(monthKey(day), -1) + '-01';
+    return addDays(day, -1);
+  }
+  function habitStreak(h, today, weekStart) {
+    var cur = today, n = 0, i = 0, skippedCurrent = false;
+    var currentKey = habitPeriodKey(h, today, weekStart);
+    while (i++ < 500) {
+      var isCurrent = habitPeriodKey(h, cur, weekStart) === currentKey;
+      var met = habitPeriodMet(h, cur, weekStart);
+      if (!met && isCurrent && !skippedCurrent) {
+        skippedCurrent = true;
+        cur = prevPeriodAnchor(h, cur, weekStart);
+        continue;
+      }
+      if (!met) break;
+      n++;
+      cur = prevPeriodAnchor(h, cur, weekStart);
+    }
+    return n;
+  }
+  function habitBestStreak(h, today, weekStart) {
+    var start = h.createdAt ? String(h.createdAt).slice(0, 10) : addDays(today, -90);
+    var cur = start, best = 0, run = 0, i = 0;
+    while (i++ < 800) {
+      var met = habitPeriodMet(h, cur, weekStart);
+      run = met ? run + 1 : 0;
+      if (run > best) best = run;
+      if (diffDays(cur, today) <= 0 && cur >= today) break;
+      var next = h.cadence === 'weekly' ? addDays(cur, 7)
+        : h.cadence === 'monthly' ? addMonths(monthKey(cur), 1) + '-01'
+          : addDays(cur, 1);
+      if (diffDays(next, today) < 0 && i > 500) break;
+      cur = next;
+      if (cur > today) break;
+    }
+    return best;
+  }
+  function habitConsistency(h, today, weekStart, periods) {
+    var n = periods || (h.cadence === 'weekly' ? 12 : h.cadence === 'monthly' ? 6 : 30);
+    var cur = today, met = 0, i = 0;
+    var currentKey = habitPeriodKey(h, today, weekStart);
+    while (i++ < n) {
+      if (habitPeriodKey(h, cur, weekStart) !== currentKey && habitPeriodMet(h, cur, weekStart)) met++;
+      cur = prevPeriodAnchor(h, cur, weekStart);
+    }
+    return round(100 * met / n);
+  }
+  function habitsValue(habits, day, weekStart) {
+    var list = (habits || []).filter(function (h) { return h && !h.archived; });
+    if (!list.length) return null;
+    var sum = 0;
+    list.forEach(function (h) { sum += habitValue(h, day, weekStart); });
+    return sum / list.length;
+  }
+  function habitsMetCount(habits, day, weekStart) {
+    var list = (habits || []).filter(function (h) { return h && !h.archived; });
+    var met = 0;
+    list.forEach(function (h) { if (habitPeriodMet(h, day, weekStart)) met++; });
+    return { met: met, total: list.length };
+  }
+  // the N most recent days of a habit's log, for the strip chart
+  function habitHistory(h, today, days) {
+    var out = [];
+    for (var i = days - 1; i >= 0; i--) {
+      var d = addDays(today, -i);
+      out.push({ day: d, on: !!((h.log || {})[d]) });
+    }
+    return out;
+  }
+
+  /* ---------- discipline score ---------- */
   var WEIGHTS = { tasks: 40, habits: 30, adherence: 20, review: 10 };
   var REVIEW_FIELDS = ['a1', 'a2', 'a3', 'failed', 'distractions', 'learned', 'improve'];
 
@@ -154,10 +246,10 @@
     opts = opts || {};
     var nowMin = opts.nowMin == null ? null : opts.nowMin;
     var today = opts.today || day;
+    var weekStart = opts.weekStart == null ? 6 : opts.weekStart;
     var st = dayStats(tasks, day, nowMin);
     var review = opts.review || null;
-    var habits = opts.habits || [];
-    var habitDone = opts.habitDone || 0;
+    var habits = (opts.habits || []).filter(function (h) { return h && !h.archived; });
 
     var comps = [];
     comps.push({
@@ -166,11 +258,13 @@
       raw: st.total ? st.completion / 100 : 0,
       detail: { total: st.total, done: st.done, partial: st.partial }
     });
+    var hVal = habits.length ? habitsValue(habits, day, weekStart) : null;
+    var hMet = habitsMetCount(habits, day, weekStart);
     comps.push({
       key: 'habits', weight: WEIGHTS.habits,
-      active: habits.length > 0,
-      raw: habits.length ? clamp(habitDone / habits.length, 0, 1) : 0,
-      detail: { total: habits.length, done: habitDone }
+      active: hVal != null,
+      raw: hVal == null ? 0 : hVal,
+      detail: { total: hMet.total, done: hMet.met }
     });
     comps.push({
       key: 'adherence', weight: WEIGHTS.adherence,
@@ -196,26 +290,22 @@
     return { score: score, components: comps, weightsSum: wsum, stats: st };
   }
 
-  function dayScore(tasks, day, opts) {
-    return discipline(tasks, day, opts).score;
-  }
+  function dayScore(tasks, day, opts) { return discipline(tasks, day, opts).score; }
 
-  // consecutive days (ending today, or yesterday when today is still empty)
-  // whose score reaches the bar
   function streak(tasks, opts) {
     opts = opts || {};
     var bar = opts.bar == null ? 60 : opts.bar;
     var today = opts.today || todayKey();
     var reviews = opts.reviews || {};
     var habits = opts.habits || [];
+    var weekStart = opts.weekStart == null ? 6 : opts.weekStart;
     var nowMin = opts.nowMin == null ? null : opts.nowMin;
-    var cur = today;
-    var first = true, count = 0;
+    var cur = today, first = true, count = 0;
     for (var i = 0; i < 400; i++) {
       var hasActivity = tasks.some(function (t) { return t.date === cur; }) || !!reviews[cur];
       var sc = discipline(tasks, cur, {
         today: today, review: reviews[cur] || null, habits: habits,
-        nowMin: cur === today ? nowMin : null
+        weekStart: weekStart, nowMin: cur === today ? nowMin : null
       }).score;
       if (first && !hasActivity && sc < bar) { cur = addDays(cur, -1); first = false; continue; }
       first = false;
@@ -251,6 +341,25 @@
     return m + ' د';
   }
 
+  /* ---------- life goals (SMART) ---------- */
+  function goalProgress(g, tasks) {
+    var ms = (g && g.milestones) || [];
+    if (ms.length) return round(100 * ms.filter(function (x) { return x.done; }).length / ms.length);
+    var linked = (tasks || []).filter(function (t) { return t.lifeGoalId === g.id; });
+    if (linked.length) {
+      var v = linked.reduce(function (s, t) { return s + taskValue(t); }, 0);
+      return round(100 * v / linked.length);
+    }
+    return clamp(Number(g.manualProgress) || 0, 0, 100);
+  }
+  function goalLinkedTasks(g, tasks) {
+    return (tasks || []).filter(function (t) { return t.lifeGoalId === g.id; });
+  }
+  function daysLeft(dateKey, today) {
+    if (!dateKey) return null;
+    return diffDays(today || todayKey(), dateKey);
+  }
+
   /* ---------- misc ---------- */
   var UID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
   function uid(prefix) {
@@ -258,7 +367,6 @@
     for (var i = 0; i < 10; i++) s += UID_CHARS[Math.floor(Math.random() * UID_CHARS.length)];
     return (prefix || 'id') + '_' + Date.now().toString(36) + s;
   }
-
   function csvCell(v) {
     var s = v == null ? '' : String(v);
     if (/[",\n;]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
@@ -277,6 +385,12 @@
     taskValue: taskValue, isOpen: isOpen, isOverdue: isOverdue, sortTasks: sortTasks,
     dayStats: dayStats, discipline: discipline, dayScore: dayScore, streak: streak,
     reviewCompletion: reviewCompletion, planVsActual: planVsActual, fmtDuration: fmtDuration,
+    habitTarget: habitTarget, habitPeriodDays: habitPeriodDays, habitPeriodKey: habitPeriodKey,
+    habitCountIn: habitCountIn, habitPeriodCount: habitPeriodCount, habitPeriodMet: habitPeriodMet,
+    habitValue: habitValue, habitStreak: habitStreak, habitBestStreak: habitBestStreak,
+    habitConsistency: habitConsistency, habitsValue: habitsValue, habitsMetCount: habitsMetCount,
+    habitHistory: habitHistory, prevPeriodAnchor: prevPeriodAnchor,
+    goalProgress: goalProgress, goalLinkedTasks: goalLinkedTasks, daysLeft: daysLeft,
     uid: uid, toCsv: toCsv, csvCell: csvCell
   };
 

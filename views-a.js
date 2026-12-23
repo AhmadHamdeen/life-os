@@ -130,14 +130,21 @@
     var db = state.db, today = L.todayKey(), nMin = App.nowMin();
     var st = L.dayStats(db.tasks, today, nMin);
     var review = db.reviews[today];
-    var disc = L.discipline(db.tasks, today, { nowMin: nMin, today: today, review: review, habits: db.habits });
-    var streak = L.streak(db.tasks, { today: today, nowMin: nMin, reviews: db.reviews, habits: db.habits });
+    var ws = db.profile.weekStart;
+    var disc = L.discipline(db.tasks, today, { nowMin: nMin, today: today, review: review, habits: db.habits, weekStart: ws });
+    var streak = L.streak(db.tasks, { today: today, nowMin: nMin, reviews: db.reviews, habits: db.habits, weekStart: ws });
     var overdue = db.tasks.filter(function (t) { return L.isOverdue(t, today); });
     var todayList = L.sortTasks(db.tasks.filter(function (t) { return t.date === today; }));
     var scheduled = todayList.filter(function (t) { return t.start; });
     var priorities = todayList.filter(function (t) { return L.isOpen(t) && (t.priority === 'critical' || t.priority === 'high'); })
       .concat(overdue.filter(function (t) { return t.date !== today; })).slice(0, 5);
 
+    var habitList = (db.habits || []).filter(function (h) { return !h.archived; });
+    var habMet = L.habitsMetCount(habitList, today, ws);
+    var habStreak = 0;
+    habitList.forEach(function (h) { habStreak = Math.max(habStreak, L.habitStreak(h, today, ws)); });
+    var goalList = (db.goals || []).filter(function (g) { return g.status !== 'archived'; });
+    var goalAvg = goalList.length ? Math.round(goalList.reduce(function (sum, g) { return sum + L.goalProgress(g, db.tasks); }, 0) / goalList.length) : 0;
     var wk = L.weekStartKey(today, db.profile.weekStart);
     var weekDays = L.weekDayKeys(today, db.profile.weekStart);
     var weekPva = L.planVsActual(db.tasks, weekDays);
@@ -147,7 +154,7 @@
     var trend = [];
     for (var i = 6; i >= 0; i--) {
       var dk = L.addDays(today, -i);
-      var sc = L.discipline(db.tasks, dk, { today: today, review: db.reviews[dk], habits: db.habits, nowMin: i === 0 ? nMin : null }).score;
+      var sc = L.discipline(db.tasks, dk, { today: today, review: db.reviews[dk], habits: db.habits, weekStart: ws, nowMin: i === 0 ? nMin : null }).score;
       trend.push({ label: App.dowShort(dk).replace(/^[^.]+\.?\s?/, ''), value: sc, hot: i === 0 });
     }
 
@@ -227,7 +234,7 @@
       App.ring(disc.score, { size: 92, stroke: 8, label: num(disc.score), cap: T('اليوم') }) +
       '<div style="flex:1;min-width:0">' +
       '<div class="strong" style="font-size:13px">' + esc(scoreWord(disc.score)) + '</div>' +
-      '<div class="tiny dim" style="margin-top:2px">' + T('وزن العادات (٣٠٪) هيتفعّل في المرحلة التانية') + '</div>' +
+      '<div class="tiny dim" style="margin-top:2px">' + (habMet.total ? T('عادات النهاردة') + ' ' + App.bdi(num(habMet.met) + '/' + num(habMet.total)) : T('ضيف عادة عشان وزن الـ٣٠٪ يتفعّل')) + '</div>' +
       '</div></div>' +
       '<div class="divider"></div>' + comps +
       '<details style="margin-top:8px"><summary class="tiny dim" style="cursor:pointer">' + T('كيف يُحسب السكور؟') + '</summary>' +
@@ -240,6 +247,14 @@
       '<div style="font-size:34px;font-weight:700;color:var(--gold);line-height:1" class="num">' + num(streak) + '</div>' +
       '<div class="small dim">' + T('يوم متتالي بسكور ٦٠ أو أكتر') + '</div></div>' +
       '<div class="divider"></div>' +
+      '<div class="stat-line"><span class="k">' + T('أطول سلسلة عادة') + '</span><span class="v num">' + num(habStreak) + ' ' + T('فترة') + '</span></div>' +
+      '<div class="stat-line"><span class="k">' + T('عادات النهاردة') + '</span><span class="v num">' + num(habMet.met) + '/' + num(habMet.total) + '</span></div>' +
+      '<div class="stat-line"><span class="k">' + T('متوسط تقدم الأهداف') + '</span><span class="v num">' + goalAvg + '%</span></div>' +
+      '<div class="row" style="margin-top:10px;gap:6px">' +
+      '<button class="btn sm ghost" data-act="nav" data-to="habits">' + T('العادات') + '</button>' +
+      '<button class="btn sm ghost" data-act="nav" data-to="goals">' + T('الأهداف') + '</button>' +
+      '</div>' +
+      '<div class="divider"></div>' +
       '<div class="stat-line"><span class="k">' + T('تقدم الأسبوع') + '</span><span class="v num">' + weekPva.completion + '%</span></div>' +
       '<div class="bar sm" style="margin-bottom:8px"><i style="width:' + weekPva.completion + '%"></i></div>' +
       '<div class="stat-line"><span class="k">' + T('تقدم الشهر') + '</span><span class="v num">' + monthPva.completion + '%</span></div>' +
@@ -248,6 +263,19 @@
       '<button class="btn sm ghost" data-act="nav" data-to="week">' + T('الأسبوع') + '</button>' +
       '<button class="btn sm ghost" data-act="nav" data-to="month">' + T('الشهر') + '</button>' +
       '</div></div>' +
+
+      (habitList.length ? '<div class="card"><div class="card-head"><div class="card-title">' + T('عادات النهاردة') + '</div>' +
+        '<span class="card-sub">' + num(habMet.met) + '/' + num(habMet.total) + '</span></div>' +
+        '<div class="list">' + habitList.slice(0, 6).map(function (h) {
+          var on = !!((h.log || {})[today]);
+          var stk = L.habitStreak(h, today, ws);
+          return '<div class="task" style="align-items:center;padding:8px 10px">' +
+            '<button class="check' + (on ? ' is-on' : '') + '" data-act="hab-check" data-id="' + h.id + '">' + (on ? ico('check', 13) : '') + '</button>' +
+            '<div style="min-width:0"><div class="task-title" style="font-size:13.5px">' + esc(h.title) + '</div>' +
+            (stk ? '<div class="task-meta"><span class="chip gold">' + ico('flame', 12) + App.bdi(num(stk)) + '</span></div>' : '') +
+            '</div><div></div></div>';
+        }).join('') + '</div>' +
+        '<div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="nav" data-to="habits">' + T('كل العادات') + '</button></div></div>' : '') +
 
       '<div class="card"><div class="card-head"><div class="card-title">' + T('آخر ٧ أيام') + '</div>' +
       '<span class="card-sub">' + T('سكور الالتزام') + '</span></div>' +

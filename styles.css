@@ -641,6 +641,10 @@ body[dir="rtl"] .switch input:checked + i::after { transform: translateX(-16px);
 .review-q { margin-bottom: 13px; }
 .review-q label { display: block; font-size: 12.5px; color: var(--ink-2); margin-bottom: 5px; }
 
+.strip { display: flex; gap: 3px; }
+.strip i { width: 10px; height: 10px; border-radius: 3px; background: rgba(255, 255, 255, .07); flex: 1; }
+.strip i.on { background: linear-gradient(180deg, #e2c07d, #c79a45); }
+
 .heat { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .heat i { aspect-ratio: 1/1; border-radius: 4px; background: rgba(255, 255, 255, .05); }
 
@@ -689,7 +693,7 @@ body[dir="ltr"] .chart text { font-family: var(--font-en); }
 
   .tabbar {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     position: fixed;
     inset-inline: 0;
     bottom: 0;

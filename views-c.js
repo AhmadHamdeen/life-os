@@ -167,6 +167,7 @@
     };
     var mk = L.monthKey(t.date || L.todayKey());
     var goals = (db.months[mk] && db.months[mk].goals) || [];
+    var lifeGoals = (db.goals || []).filter(function (g) { return g.status !== 'archived'; });
     var opts = function (map, val) {
       return Object.keys(map).map(function (k) {
         return '<option value="' + k + '"' + (val === k ? ' selected' : '') + '>' + esc(T(map[k])) + '</option>';
@@ -203,6 +204,10 @@
       (goals.length ? '<div class="field"><label>' + T('مرتبط بهدف الشهر') + '</label><select class="input" name="goalId">' +
         '<option value="">' + T('بدون') + '</option>' + goals.map(function (g) {
           return '<option value="' + g.id + '"' + (t.goalId === g.id ? ' selected' : '') + '>' + esc(g.title) + '</option>';
+        }).join('') + '</select></div>' : '') +
+      (lifeGoals.length ? '<div class="field"><label>' + T('مرتبط بهدف الحياة') + '</label><select class="input" name="lifeGoalId">' +
+        '<option value="">' + T('بدون') + '</option>' + lifeGoals.map(function (g) {
+          return '<option value="' + g.id + '"' + (t.lifeGoalId === g.id ? ' selected' : '') + '>' + esc(g.title) + '</option>';
         }).join('') + '</select></div>' : '') +
       '<div class="field full"><label>' + T('ملاحظات') + '</label><textarea class="input" name="notes" rows="2">' + esc(t.notes || '') + '</textarea></div>' +
       '<div class="field full"><label>' + T('مهام فرعية') + '</label><div id="sub-list">' + subs + '</div>' +
@@ -248,6 +253,7 @@
       deadline: fd.get('deadline') || '',
       notes: String(fd.get('notes') || ''),
       goalId: fd.get('goalId') || '',
+      lifeGoalId: fd.get('lifeGoalId') || '',
       subtasks: subs,
       updatedAt: App.isoNow()
     };
@@ -627,6 +633,5 @@
     }
   });
 
-  /* ---------------- boot ---------------- */
-  App.boot();
+  /* boot moved to views-d.js (last script) */
 })();

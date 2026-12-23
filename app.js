@@ -183,6 +183,67 @@
     "يوم قوي": "Strong day",
     "يوم متتالي بسكور ٦٠ أو أكتر": "days in a row scoring 60+",
     "يوم ممتاز — كمّل بنفس النمط": "Excellent day: keep the pattern",
+    "عادات النهاردة": "Today's habits",
+    "ضيف عادة عشان وزن الـ٣٠٪ يتفعّل": "Add a habit to activate the 30% weight",
+    "أطول سلسلة عادة": "Best habit streak",
+    "فترة": "periods",
+    "متوسط تقدم الأهداف": "Average goal progress",
+    "العادات": "Habits",
+    "الأهداف": "Goals",
+    "كل العادات": "All habits",
+    "مرتبط بهدف الحياة": "Linked to a life goal",
+    "في اليوم": "a day",
+    "كل يوم": "every day",
+    "في الأسبوع": "a week",
+    "في الشهر": "a month",
+    "في الفترة": "this period",
+    "مفيش عادات لسه": "No habits yet",
+    "أول عادة صغيرة بتتحول لسلسلة بعد أسبوعين.": "One small habit turns into a streak in two weeks.",
+    "عادة جديدة": "New habit",
+    "سلسلة": "streak",
+    "انتظام": "consistency",
+    "أطول سلسلة": "best streak",
+    "تسجيل اليوم": "Log today",
+    "آخر ٤ أسابيع": "Last 4 weeks",
+    "عادة": "habit",
+    "بتتحسب بوزن ٣٠٪ من سكور الالتزام": "weighted 30% of the discipline score",
+    "فترة متتالية": "periods in a row",
+    "متوسط الانتظام": "Average consistency",
+    "آخر ٣٠ فترة": "last 30 periods",
+    "لسه مفيش عادات.": "No habits yet.",
+    "إزاي بتتحسب": "How it is calculated",
+    "كل عادة ليها فترة (يوم/أسبوع/شهر) وهدف عدد مرات. تسجيل اليوم بيزوّد عدّاد الفترة. العادة بتتحقق لما توصل للهدف، والسلسلة بتزيد مع كل فترة متحققة.": "Each habit has a period (day, week, month) and a target count. Logging today adds to the period counter. The habit is met when the count reaches the target, and the streak grows with each met period.",
+    "في سكور الالتزام: نسبة تحقق كل عادة في فترتها بتتوسط على كل العادات = وزن العادات (٣٠٪). يعني عادة أسبوعية هدفها ٣ ومحققت ٢ بتدي ٦٧٪ منها.": "In the discipline score, each habit's progress in its period is averaged across all habits: that is the habits weight (30%). A weekly habit targeting 3 and at 2 gives 67% of its share.",
+    "من": "from",
+    "إلى": "to",
+    "يوم باقي": "days left",
+    "فات الموعد": "past due",
+    "مقياس النجاح": "Success measure",
+    "مفيش أهداف لسه": "No goals yet",
+    "حدد هدف واحد بموعد ومقياس نجاح، وقسّمه لمراحل.": "Set one goal with a date and a success measure, then break it into milestones.",
+    "هدف جديد": "New goal",
+    "أهداف الحياة": "Life goals",
+    "هدف": "goal",
+    "متوسط التقدم": "Average progress",
+    "أهداف شغالة": "Active goals",
+    "أهداف اكتملت": "Completed goals",
+    "تعديل العادة": "Edit habit",
+    "اسم العادة": "Habit name",
+    "مثال: قراءة ٢٠ صفحة": "e.g. read 20 pages",
+    "التكرار": "Frequency",
+    "عدد المرات في الفترة": "Times per period",
+    "الهدف": "Target",
+    "تعديل الهدف": "Edit goal",
+    "عنوان الهدف": "Goal title",
+    "الوصف": "Description",
+    "مثال: ١٠ عملاء جدد": "e.g. 10 new clients",
+    "تاريخ البداية": "Start date",
+    "التاريخ المستهدف": "Target date",
+    "نسبة التقدم اليدوية (لو مفيش مراحل أو مهام مرتبطة)": "Manual progress (when there are no milestones or linked tasks)",
+    "المراحل": "Milestones",
+    "حذف العادة": "Delete habit",
+    "العادة وسجلها هيتشالوا نهائيًا.": "The habit and its log are removed for good.",
+    "تاريخ مستهدف": "Target date",
   };
 
   var lang = 'ar';
@@ -282,7 +343,7 @@
         passcode: null, onboarded: false, weekStart: 6
       },
       settings: { dayStart: '08:00', dayEnd: '22:00', reminders: { plan: '08:00', review: '21:30', enabled: false } },
-      tasks: [], weeks: {}, months: {}, reviews: {}, habits: [],
+      tasks: [], weeks: {}, months: {}, reviews: {}, habits: [], goals: [],
       meta: { lastOpen: isoNow(), created: isoNow(), today: today }
     };
   }
@@ -300,6 +361,9 @@
     d.months = d.months || {};
     d.reviews = d.reviews || {};
     d.habits = Array.isArray(d.habits) ? d.habits : [];
+    d.goals = Array.isArray(d.goals) ? d.goals : [];
+    d.habits.forEach(function (h) { h.log = h.log || {}; h.cadence = h.cadence || 'daily'; h.target = Math.max(1, Number(h.target) || 1); });
+    d.goals.forEach(function (g) { g.milestones = Array.isArray(g.milestones) ? g.milestones : []; g.category = g.category || 'career'; });
     d.meta = d.meta || {};
     d.tasks.forEach(function (t) {
       t.id = t.id || L.uid('t');
@@ -391,7 +455,7 @@
   App.hashPass = hashPass;
 
   /* ---------------- router ---------------- */
-  var ROUTES = ['dashboard', 'tasks', 'day', 'week', 'month', 'review', 'settings'];
+  var ROUTES = ['dashboard', 'tasks', 'day', 'week', 'month', 'review', 'settings', 'habits', 'goals'];
 
   function parseHash() {
     var raw = (location.hash || '').replace(/^#\/?/, '');
@@ -430,14 +494,17 @@
     { id: 'day', label: 'تخطيط اليوم', icon: 'calendar' },
     { id: 'week', label: 'الخطة الأسبوعية', icon: 'week' },
     { id: 'month', label: 'الخطة الشهرية', icon: 'target' },
+    { id: 'habits', label: 'العادات', icon: 'flame' },
+    { id: 'goals', label: 'أهداف الحياة', icon: 'shield' },
     { id: 'review', label: 'المراجعة', icon: 'sparkle' },
     { id: 'settings', label: 'الإعدادات', icon: 'settings' }
   ];
   var TABS = [
     { id: 'dashboard', label: 'الرئيسية', icon: 'home' },
     { id: 'tasks', label: 'المهام', icon: 'tasks' },
+    { id: 'habits', label: 'العادات', icon: 'flame' },
+    { id: 'goals', label: 'الأهداف', icon: 'shield' },
     { id: 'week', label: 'الأسبوع', icon: 'week' },
-    { id: 'month', label: 'الشهر', icon: 'target' },
     { id: 'settings', label: 'الإعدادات', icon: 'settings' }
   ];
 
