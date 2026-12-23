@@ -9,7 +9,7 @@
   var App = window.App = {};
   var KEY = 'lifeos.v1';
   var SCHEMA = 4;                 // bump when the data shape changes
-  var APP_VERSION = '2.9.0';      // shown in Settings, must match sw.js VERSION
+  var APP_VERSION = '2.9.1';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -763,6 +763,7 @@
       '<header class="topbar"><div class="brand-stack"><img class="brand-mono" src="brand-mono.png" alt="LifeMax" width="56" height="30">' +
       '<div class="tb-title">LifeMax</div></div>' +
       '<div class="row" style="gap:4px">' +
+      '<button class="icon-btn assist-btn" data-act="go" data-to="/assistant" title="' + T('المساعد') + '" aria-label="' + esc(T('المساعد')) + '">' + ico('sparkle') + '</button>' +
       '<button class="icon-btn" data-act="theme-toggle" title="' + T('تبديل المظهر') + '">' + ico(resolvedTheme() === 'dark' ? 'sun' : 'moon') + '</button>' +
       '<button class="icon-btn" data-act="lang-toggle" title="Language">' + ico('globe') + '</button>' +
       (p.passcode ? '<button class="icon-btn" data-act="lock-now">' + ico('lock') + '</button>' : '') +
