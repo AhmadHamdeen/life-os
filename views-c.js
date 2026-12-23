@@ -128,15 +128,28 @@
         : '<button class="btn primary" data-act="change-pass">' + ico('lock', 15) + T('تعيين رمز') + '</button>') +
       '</div>' +
 
-      '<div class="card"><div class="card-head"><div class="card-title">' + T('البيانات') + '</div>' +
-      '<span class="card-sub num">' + kb + ' KB</span></div>' +
+      '<div class="card"><div class="card-head"><div class="card-title">' + T('النسخة الاحتياطية والاستعادة') + '</div>' +
+      '<span class="card-sub num" dir="ltr">' + kb + ' KB</span></div>' +
+      '<div class="row" style="gap:14px;flex-wrap:wrap;margin-bottom:12px">' +
+      '<div><div class="kpi-label">' + T('مهام') + '</div><div class="strong num">' + num((db.tasks || []).length) + '</div></div>' +
+      '<div><div class="kpi-label">' + T('عادات') + '</div><div class="strong num">' + num((db.habits || []).length) + '</div></div>' +
+      '<div><div class="kpi-label">' + T('أهداف') + '</div><div class="strong num">' + num((db.goals || []).length) + '</div></div>' +
+      '<div><div class="kpi-label">' + T('مراجعات') + '</div><div class="strong num">' + num(Object.keys(db.reviews || {}).length) + '</div></div>' +
+      '</div>' +
+      '<div class="tiny dim" style="margin-bottom:10px">' +
+      (db.meta && db.meta.lastBackup ? T('آخر نسخة احتياطية') + ': ' + esc(App.fmtDate(String(db.meta.lastBackup).slice(0, 10))) : T('ما عملتش نسخة احتياطية قبل كده')) +
+      '</div>' +
       '<div class="row" style="gap:8px">' +
-      '<button class="btn" data-act="export-json">' + ico('download', 15) + T('تصدير نسخة احتياطية') + '</button>' +
-      '<button class="btn" data-act="import-json">' + ico('upload', 15) + T('استيراد نسخة') + '</button>' +
+      '<button class="btn primary" data-act="export-json">' + ico('download', 15) + T('نسخة احتياطية') + '</button>' +
+      '<button class="btn" data-act="import-json">' + ico('upload', 15) + T('استعادة من نسخة') + '</button>' +
       '<button class="btn" data-act="export-csv">' + ico('download', 15) + T('تصدير CSV') + '</button>' +
       '</div>' +
       '<div class="divider"></div>' +
-      '<div class="small muted" style="margin-bottom:10px">' + T('النسخة الاحتياطية بتحفظ كل حاجة: المهام، الخطط، الأهداف، والمراجعات. نزّلها كل فترة — لو مسحت بيانات المتصفح البيانات بتضيع.') + '</div>' +
+      '<div class="small muted" style="line-height:1.9">' +
+      T('النسخة الاحتياطية ملف فيه كل حاجة: المهام والخطط والأهداف والعادات والمراجعات. الاستعادة بتستبدل كل اللي على الجهاز — وهتشوف الأول إيه اللي في الملف وإيه اللي هيتغير قبل ما تأكد.') +
+      '</div>' +
+      '<div class="divider"></div>' +
+      '<div class="tiny dim" style="margin-bottom:8px">' + T('التطبيق بيحدّث نفسه: لو نزلت نسخة جديدة هيظهرلك شريط «فيه نسخة جديدة» وتحدّث بضغطة، وبياناتك مش بتتأثر.') + '</div>' +
       '<button class="btn danger" data-act="reset-data">' + ico('trash', 15) + T('مسح كل البيانات') + '</button>' +
       '<input type="file" id="import-file" accept="application/json,.json" style="display:none">' +
       '</div>' +
@@ -524,6 +537,10 @@
     var db = state.db;
     var name = 'life-os-backup-' + L.todayKey() + '.json';
     download(name, JSON.stringify(db, null, 2), 'application/json');
+    db.meta = db.meta || {};
+    db.meta.lastBackup = App.isoNow();
+    App.save({ silent: true });
+    App.render();
     App.toast(T('تم تنزيل النسخة'));
   };
   A['export-csv'] = function () {
@@ -606,6 +623,49 @@
     }
   });
 
+  function backupCounts(d) {
+    return {
+      tasks: (d.tasks || []).length,
+      habits: (d.habits || []).length,
+      goals: (d.goals || []).length,
+      reviews: Object.keys(d.reviews || {}).length
+    };
+  }
+
+  function importPreview(data, fileName) {
+    var cur = backupCounts(state.db), inc = backupCounts(data);
+    var rows = [['مهام', 'tasks'], ['عادات', 'habits'], ['أهداف', 'goals'], ['مراجعات', 'reviews']].map(function (r) {
+      return '<div class="stat-line"><span class="k">' + T(r[0]) + '</span>' +
+        '<span class="v num">' + num(inc[r[1]]) + ' <span class="dim">← ' + num(cur[r[1]]) + '</span></span></div>';
+    }).join('');
+    var exportedAt = (data.meta && (data.meta.lastBackup || data.meta.created)) || '';
+    var html = '<div class="modal-head"><h3>' + T('استعادة من نسخة') + '</h3>' +
+      '<button class="icon-btn" data-act="close-modal">' + ico('x', 16) + '</button></div>' +
+      '<div class="small muted">' + T('الملف') + ': ' + esc(fileName) + '</div>' +
+      (exportedAt ? '<div class="tiny dim">' + T('تاريخ الملف') + ': ' + esc(App.fmtDate(String(exportedAt).slice(0, 10))) + '</div>' : '') +
+      '<div class="divider"></div>' +
+      '<div class="tiny dim" style="margin-bottom:6px">' + T('اللي في الملف ← اللي عندك دلوقتي') + '</div>' +
+      rows +
+      '<div class="divider"></div>' +
+      '<div class="small" style="color:var(--warn);line-height:1.8">' + T('الاستعادة هتستبدل كل البيانات الحالية. البيانات الحالية بتتحفظ نسخة داخل المتصفح قبل الاستبدال.') + '</div>' +
+      '<div class="modal-foot"><button class="btn primary" id="import-yes">' + T('استعادة') + '</button>' +
+      '<button class="btn ghost" data-act="close-modal">' + T('إلغاء') + '</button></div>';
+    App.openModal(html);
+    var yes = $('#import-yes');
+    if (yes) yes.addEventListener('click', function () {
+      try { localStorage.setItem('lifeos.preimport', JSON.stringify(state.db)); } catch (err) { }
+      data.v = App.schema || 2;
+      state.db = data;
+      state.db.profile = state.db.profile || {};
+      state.db.profile.onboarded = true;
+      App.save({ silent: true });
+      App.closeModal();
+      App.go('/dashboard');
+      App.render();
+      App.toast(T('تم الاستيراد'));
+    });
+  }
+
   document.addEventListener('change', function (e) {
     if (e.target && e.target.id === 'import-file' && e.target.files && e.target.files[0]) {
       var file = e.target.files[0];
@@ -614,16 +674,7 @@
         try {
           var data = JSON.parse(String(reader.result));
           if (!data || !data.profile || !Array.isArray(data.tasks)) throw new Error('bad');
-          App.confirmModal(T('استيراد نسخة'), T('النسخة هتستبدل كل البيانات الحالية على الجهاز ده.') + ' ' + T('متأكد؟'), function () {
-            data.v = 1;
-            state.db = data;
-            state.db.profile.onboarded = true;
-            App.save({ silent: true });
-            App.closeModal();
-            App.go('/dashboard');
-            App.render();
-            App.toast(T('تم الاستيراد'));
-          });
+          importPreview(data, file.name);
         } catch (err) {
           App.toast(T('الملف مش نسخة صحيحة'));
         }

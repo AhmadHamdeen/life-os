@@ -56,7 +56,7 @@
           '<button class="check' + (done ? ' is-on' : '') + '" data-act="hab-check" data-id="' + h.id + '">' + (done ? ico('check', 13) : '') + '</button>' +
           '<div style="min-width:0"><div class="task-title">' + esc(h.title) + '</div>' +
           '<div class="task-meta"><span class="chip">' + esc(cadLabel(h.cadence)) + '</span>' +
-          '<span class="chip ' + (pc >= tg ? 'ok' : '') + '">' + App.bdi(num(pc)) + '/' + App.bdi(num(tg)) + ' ' + T('في الفترة') + '</span>' +
+          '<span class="chip ' + (pc >= tg ? 'ok' : '') + '">' + App.ratio(num(pc), num(tg)) + ' ' + T('في الفترة') + '</span>' +
           (L.habitStreak(h, today, ws) ? '<span class="chip gold">' + ico('flame', 12) + App.bdi(num(L.habitStreak(h, today, ws))) + '</span>' : '') +
           '</div></div>' +
           '<div class="task-actions">' +
@@ -144,7 +144,7 @@
         (g.startDate ? App.chip(T('من') + ' ' + App.fmtShort(g.startDate)) : '') +
         (g.targetDate ? App.chip(T('إلى') + ' ' + App.fmtShort(g.targetDate)) : '') +
         (left == null ? '' : App.chip(left >= 0 ? num(left) + ' ' + T('يوم باقي') : T('فات الموعد'), left >= 0 ? '' : 'bad')) +
-        (linked.length ? App.chip(num(linkedDone) + '/' + num(linked.length) + ' ' + T('مهام مرتبطة')) : '') +
+        (linked.length ? App.chip(App.ratio(num(linkedDone), num(linked.length)) + ' ' + T('مهام مرتبطة')) : '') +
         '</div></div>' +
         '<div class="row" style="gap:2px">' +
         '<button class="icon-btn" data-act="lg-ms-add" data-id="' + g.id + '" title="' + esc(T('إضافة مرحلة')) + '">' + ico('plus', 15) + '</button>' +

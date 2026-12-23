@@ -8,6 +8,8 @@
   var L = window.LOS;
   var App = window.App = {};
   var KEY = 'lifeos.v1';
+  var SCHEMA = 2;                 // bump when the data shape changes
+  var APP_VERSION = '2.0.0';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -244,6 +246,23 @@
     "حذف العادة": "Delete habit",
     "العادة وسجلها هيتشالوا نهائيًا.": "The habit and its log are removed for good.",
     "تاريخ مستهدف": "Target date",
+    "فيه نسخة جديدة من التطبيق": "A new version of the app is ready",
+    "تحديث": "Update",
+    "بعدين": "Later",
+    "النسخة الاحتياطية والاستعادة": "Backup and restore",
+    "نسخة احتياطية": "Backup",
+    "استعادة من نسخة": "Restore from backup",
+    "أهداف": "Goals",
+    "مراجعات": "Reviews",
+    "آخر نسخة احتياطية": "Last backup",
+    "ما عملتش نسخة احتياطية قبل كده": "No backup yet",
+    "التطبيق بيحدّث نفسه: لو نزلت نسخة جديدة هيظهرلك شريط «فيه نسخة جديدة» وتحدّث بضغطة، وبياناتك مش بتتأثر.": "The app updates itself: when a new version ships a bar appears, one tap updates it, and your data is untouched.",
+    "النسخة الاحتياطية ملف فيه كل حاجة: المهام والخطط والأهداف والعادات والمراجعات. الاستعادة بتستبدل كل اللي على الجهاز — وهتشوف الأول إيه اللي في الملف وإيه اللي هيتغير قبل ما تأكد.": "The backup is one file with everything: tasks, plans, goals, habits and reviews. Restoring replaces what is on this device, and you see what the file holds and what will change before you confirm.",
+    "الملف": "File",
+    "تاريخ الملف": "File date",
+    "اللي في الملف ← اللي عندك دلوقتي": "In the file, then what you have now",
+    "الاستعادة هتستبدل كل البيانات الحالية. البيانات الحالية بتتحفظ نسخة داخل المتصفح قبل الاستبدال.": "Restoring replaces all current data. The current data is kept as a copy inside the browser before the swap.",
+    "استعادة": "Restore",
   };
 
   var lang = 'ar';
@@ -337,7 +356,7 @@
   function defaultDB(name) {
     var today = L.todayKey();
     return {
-      v: 1,
+      v: SCHEMA,
       profile: {
         name: name || '', lang: 'ar', createdAt: isoNow(),
         passcode: null, onboarded: false, weekStart: 6
@@ -351,7 +370,10 @@
 
   function migrate(d) {
     if (!d || typeof d !== 'object') return null;
-    d.v = d.v || 1;
+    var from = Number(d.v) || 1;
+    if (from < SCHEMA) {
+      try { localStorage.setItem('lifeos.premigrate.v' + from, JSON.stringify(d)); } catch (e) { }
+    }
     d.profile = d.profile || {};
     d.profile.weekStart = d.profile.weekStart == null ? 6 : d.profile.weekStart;
     d.profile.lang = d.profile.lang === 'en' ? 'en' : 'ar';
@@ -365,6 +387,7 @@
     d.habits.forEach(function (h) { h.log = h.log || {}; h.cadence = h.cadence || 'daily'; h.target = Math.max(1, Number(h.target) || 1); });
     d.goals.forEach(function (g) { g.milestones = Array.isArray(g.milestones) ? g.milestones : []; g.category = g.category || 'career'; });
     d.meta = d.meta || {};
+    d.v = SCHEMA;
     d.tasks.forEach(function (t) {
       t.id = t.id || L.uid('t');
       t.subtasks = Array.isArray(t.subtasks) ? t.subtasks : [];
@@ -453,6 +476,8 @@
     return Promise.resolve('f1:' + h1.toString(16) + h2.toString(16));
   }
   App.hashPass = hashPass;
+  App.version = APP_VERSION;
+  App.schema = SCHEMA;
 
   /* ---------------- router ---------------- */
   var ROUTES = ['dashboard', 'tasks', 'day', 'week', 'month', 'review', 'settings', 'habits', 'goals'];
@@ -528,7 +553,7 @@
     return '' +
       '<div class="app">' +
       '<aside class="side">' +
-      '<div class="brand"><div class="brand-mark">AH</div><div><div class="brand-name">MY LIFE OS</div>' +
+      '<div class="brand"><img class="brand-mark" src="brand-mark.png" alt="AH" width="42" height="42"><div><div class="brand-name">MY LIFE OS</div>' +
       '<div class="brand-sub">' + T('بيانات محفوظة على جهازك') + '</div></div></div>' +
       '<nav class="nav">' + nav + '</nav>' +
       '<div class="nav-spacer"></div>' +
@@ -540,7 +565,7 @@
       (p.passcode ? '<button class="nav-item" data-act="lock-now">' + ico('lock') + '<span>' + T('قفل الآن') + '</span></button>' : '') +
       '</div></aside>' +
       '<div>' +
-      '<header class="topbar"><div class="row" style="gap:9px"><div class="brand-mark">AH</div>' +
+      '<header class="topbar"><div class="row" style="gap:9px"><img class="brand-mark" src="brand-mark.png" alt="AH" width="34" height="34">' +
       '<div class="tb-title">MY LIFE OS</div></div>' +
       '<div class="row" style="gap:4px">' +
       '<button class="icon-btn" data-act="lang-toggle" title="Language">' + ico('globe') + '</button>' +
@@ -555,7 +580,7 @@
   /* ---------------- gate / lock ---------------- */
   function gateHTML() {
     return '<div class="gate"><div class="gate-card">' +
-      '<div class="gate-mark">AH</div>' +
+      '<img class="gate-mark" src="brand-mark.png" alt="AH" width="54" height="54">' +
       '<h1>MY LIFE OS</h1>' +
       '<p class="lead">' + T('نظامك الشخصي للمهام والتخطيط. بياناتك بتتحفظ على جهازك، ومفيش سيرفر بيشوفها.') + '</p>' +
       '<form id="gate-form">' +
@@ -575,7 +600,7 @@
 
   function lockHTML() {
     return '<div class="gate"><div class="gate-card" style="max-width:360px">' +
-      '<div class="gate-mark">AH</div>' +
+      '<img class="gate-mark" src="brand-mark.png" alt="AH" width="54" height="54">' +
       '<h1>' + T('أدخل الرمز للمتابعة') + '</h1>' +
       '<p class="lead">' + esc((state.db.profile.name || '')) + '</p>' +
       '<form id="lock-form">' +
@@ -624,6 +649,9 @@
 
   function bdi(x) { return '<bdi>' + esc(x) + '</bdi>'; }
   App.bdi = bdi;
+  // a/b ratios: isolate so "2/3" keeps its order inside Arabic text
+  function ratio(a, b) { return '\u2066' + a + '/' + b + '\u2069'; }
+  App.ratio = ratio;
 
   function dur(min) {
     min = Number(min) || 0;
@@ -848,6 +876,50 @@
   }
   App.setPath = setPath;
 
+
+  /* ---------------- service worker: offline + self-update ---------------- */
+  var wantReload = false;
+  function showUpdateBar(reg) {
+    if ($('#update-bar')) return;
+    var bar = document.createElement('div');
+    bar.id = 'update-bar';
+    bar.className = 'update-bar';
+    bar.innerHTML = '<div class="small">' + esc(T('فيه نسخة جديدة من التطبيق')) + '</div>' +
+      '<div class="row" style="gap:8px">' +
+      '<button class="btn sm primary" id="update-now">' + T('تحديث') + '</button>' +
+      '<button class="btn sm ghost" id="update-later">' + T('بعدين') + '</button></div>';
+    document.body.appendChild(bar);
+    var now = $('#update-now'), later = $('#update-later');
+    if (now) now.addEventListener('click', function () {
+      wantReload = true;
+      if (reg && reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      else location.reload();
+    });
+    if (later) later.addEventListener('click', function () { bar.remove(); });
+  }
+  function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    var secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if (!secure) return;
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      if (reg.waiting) showUpdateBar(reg);
+      reg.addEventListener('updatefound', function () {
+        var nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener('statechange', function () {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) showUpdateBar(reg);
+        });
+      });
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') { try { reg.update(); } catch (e) { } }
+      });
+    }).catch(function () { });
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (wantReload) location.reload();
+    });
+  }
+  App.registerSW = registerSW;
+
   /* ---------------- boot ---------------- */
   App.boot = function () {
     bindLive();
@@ -860,6 +932,7 @@
     state.ui.calMonth = L.monthKey(L.todayKey());
     state.ui.reviewDay = L.todayKey();
     render();
+    registerSW();
   };
 
   App.actions = App.actions || {};
