@@ -642,6 +642,7 @@
       (state().ui.asstBusy ? '<div class="divider"></div><div class="small dim">' + esc(T('بيفكر…')) + '</div>' : '') +
       (last ? '<div class="divider"></div><div class="small" style="line-height:1.9;white-space:pre-wrap">' + esc(last) + '</div>' : '') +
       linksBlock() +
+      (state().ui.asstSrc === 'ai' && state().ui.asstModel ? '<div class="tiny dim" style="margin-top:6px">' + esc(T('الموديل') + ': ' + state().ui.asstModel) + '</div>' : '') +
       '<div class="tiny dim" style="margin-top:8px">' + esc(state().ui.asstSrc === 'ai'
         ? T('الرد ده من المساعد الذكي، واللي اتبعت كان سؤالك بس — من غير أي أسماء أو أرقام من بياناتك.')
         : T('بيجاوب من بياناتك المحلية على الجهاز.')) + '</div>' +
@@ -713,12 +714,17 @@
   function aiErrBox() {
     var e = state().ui.aiErr;
     if (!e) return '';
-    var line = T('فشل الاتصال بالموديل') + ': HTTP ' + (e.status || '—') + ' · ' + (e.message || '—');
+    var quota = e.status === 429 || e.status === 403;
+    var head = quota
+      ? T('خلصت الحصة المجانية للمفتاح النهاردة — بترجع ١٠ الصبح بتوقيت القاهرة')
+      : T('فشل الاتصال بالموديل') + ': HTTP ' + (e.status || '—');
+    var raw = 'HTTP ' + (e.status || '—') + ' · ' + (e.message || '—') + '\n' + T('الموديل') + ': ' + (e.model || '—') + '\nURL: ' + (e.url || '—');
     return '<div class="card" style="margin-top:10px;border-color:rgba(220,120,60,.5)">' +
       '<div class="card-head"><div class="card-title">' + esc(T('تفاصيل الخطأ')) + '</div>' +
       '<button class="btn sm ghost" data-act="ai-copy">' + esc(T('انسخ')) + '</button></div>' +
-      '<textarea class="input" id="ai-err-text" readonly rows="4" dir="ltr" style="font-size:11px">' +
-      esc(line + '\n' + T('الموديل') + ': ' + (e.model || '—') + '\nURL: ' + (e.url || '—')) + '</textarea>' +
+      '<div class="small" style="line-height:1.9">' + esc(head) + '</div>' +
+      '<textarea class="input" id="ai-err-text" readonly rows="3" dir="ltr" style="font-size:10px;opacity:.75;margin-top:8px">' +
+      esc(raw) + '</textarea>' +
       '</div>';
   }
 
@@ -741,11 +747,12 @@
         ui.asstLinks = (res && res.links) || [];
         ui.asstGrounded = !!(res && res.grounded);
         ui.asstSearched = search;
+        ui.asstModel = (res && res.model) || '';
         if (!ui.asstLast && !ui.asstLinks.length) ui.asstLast = T('مفيش نتيجة واضحة للسؤال ده.');
         App.render();
       }).catch(function (err) {
         ui.asstBusy = false; ui.asstSrc = 'local';
-        ui.aiErr = { status: err.status || 0, message: err.message || '', url: err.url || '', model: err.model || '' };
+        ui.aiErr = { status: err.status || 0, message: err.message || '', url: err.url || '', model: err.model || '', quota: !!err.quota };
         ui.asstLast = asstAnswer(q) + '\n' + T('(الموديل مش متاح دلوقتي — جاوبت من بياناتك المحلية بس.)');
         ui.asstLinks = [];
         App.render();

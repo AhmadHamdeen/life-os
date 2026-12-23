@@ -9,7 +9,7 @@
   var App = window.App = {};
   var KEY = 'lifeos.v1';
   var SCHEMA = 4;                 // bump when the data shape changes
-  var APP_VERSION = '2.9.4';      // shown in Settings, must match sw.js VERSION
+  var APP_VERSION = '2.9.5';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -1335,91 +1335,112 @@
         model: c.model
       };
     },
+    MODELS: ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'],
     ask: function (question, opts) {
       opts = opts || {};
-      var useSearch = !!opts.search;
+      var wantSearch = !!opts.search;
       var c = AI.cfg();
-      // privacy: only the typed question leaves the device. No task/habit/reminder titles,
-      // no times, no activity numbers. AI.summary() stays unused until a per-ask opt-in exists.
       var prompt = 'أنت مساعد شخصي مصري عملي. ردك بالعربي المصري، قصير ومفيد. ' +
         'لو السؤال محتاج بيانات شخصية مش عندك، قول إنك مش شايف بياناته واقترح يسأل المساعد المحلي جوه التطبيق.\n\n' +
         'سؤال المستخدم: ' + question;
-      var url = AI.endpoint(c.model);
-      var meta = { url: url, model: c.model, status: 0, message: '' };
+      var meta = { model: c.model, url: '', status: 0, message: '' };
       if (!navigator.onLine) {
         meta.message = 'الجهاز أوفلاين (navigator.onLine = false)';
         return Promise.reject(Object.assign(new Error(meta.message), meta));
       }
-      var gen = { maxOutputTokens: 1200 };
-      // Gemini 3 non-lite models spend output tokens on thinking; turn that off for a full answer
-      if (/^gemini-3/.test(c.model) && c.model.indexOf('lite') < 0) gen.thinkingConfig = { thinkingBudget: 0 };
-      var reqBody = { contents: [{ parts: [{ text: prompt }] }], generationConfig: gen };
-      // Google Search grounding: the query is the typed question only, nothing else
-      if (useSearch) reqBody.tools = [{ google_search: {} }];
-      var payload = JSON.stringify(reqBody);
-      function send(triesLeft) {
+      // configured model first, then the fallbacks (each model has its own quota)
+      var list = [c.model].concat(AI.MODELS.filter(function (m) { return m !== c.model; }));
+
+      function buildBody(model, useSearch) {
+        var gen = { maxOutputTokens: 1200 };
+        if (/^gemini-3/.test(model) && model.indexOf('lite') < 0) gen.thinkingConfig = { thinkingBudget: 0 };
+        var body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: gen };
+        if (useSearch) body.tools = [{ google_search: {} }];
+        return JSON.stringify(body);
+      }
+
+      function oneCall(model, useSearch, triesLeft) {
+        var url = AI.endpoint(model);
         return fetch(url, {
-          method: 'POST',
-          mode: 'cors',
-          credentials: 'omit',
-          cache: 'no-store',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': c.key
-          },
-          body: payload
+          method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': c.key },
+          body: buildBody(model, useSearch)
         }).then(function (res) {
-          if ((res.status === 503 || res.status === 429) && triesLeft > 0) {
-            return new Promise(function (r) { setTimeout(r, 900); }).then(function () { return send(triesLeft - 1); });
+          if (res.status === 503 && triesLeft > 0) {
+            return new Promise(function (r) { setTimeout(r, 900); }).then(function () { return oneCall(model, useSearch, triesLeft - 1); });
           }
-          return res;
+          return res.text().then(function (raw) {
+            if (!res.ok) {
+              var msg = raw || ('HTTP ' + res.status);
+              try { var j = JSON.parse(raw); if (j && j.error && j.error.message) msg = j.error.message; } catch (e) { }
+              var err = new Error(msg);
+              err.status = res.status; err.url = url; err.model = model; err.raw = raw; err.searched = useSearch;
+              throw err;
+            }
+            var parsed = null;
+            try { parsed = JSON.parse(raw); } catch (e) { }
+            if (!parsed) { var e2 = new Error('رد مش JSON'); e2.status = res.status; e2.url = url; e2.model = model; throw e2; }
+            var cand = (parsed.candidates && parsed.candidates[0]) || null;
+            var txt = cand && cand.content && cand.content.parts && cand.content.parts[0] && cand.content.parts[0].text;
+            var gm = cand && cand.groundingMetadata;
+            var links = [];
+            if (gm && gm.groundingChunks) {
+              var seen = {};
+              gm.groundingChunks.forEach(function (ch) {
+                var w = (ch && ch.web) || {};
+                if (!w.uri || seen[w.uri]) return;
+                seen[w.uri] = 1;
+                var t = String(w.title || '').replace(/\s*[-|\u2013]\s*YouTube\s*$/i, '').trim();
+                links.push({ uri: w.uri, title: t || w.uri, host: (function (u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })(w.uri) });
+              });
+            }
+            if (!txt && !links.length) {
+              var e3 = new Error('رد فاضي' + (parsed.promptFeedback ? ' · ' + JSON.stringify(parsed.promptFeedback).slice(0, 160) : ''));
+              e3.status = res.status; e3.url = url; e3.model = model;
+              throw e3;
+            }
+            return { text: String(txt || '').trim(), links: links, grounded: !!(gm && gm.groundingChunks && gm.groundingChunks.length), model: model, searched: useSearch };
+          });
         });
       }
-      return send(1).then(function (res) {
-        return res.text().then(function (raw) {
-          if (!res.ok) {
-            var msg = raw || ('HTTP ' + res.status);
-            try {
-              var j = JSON.parse(raw);
-              if (j && j.error && j.error.message) msg = j.error.message;
-            } catch (e) { }
-            var err = new Error(msg);
-            err.status = res.status; err.url = url; err.model = c.model; err.raw = raw;
-            throw err;
+
+      function isQuota(err) { return err && (err.status === 429 || err.status === 403); }
+
+      // per model: try (with search if asked) -> if quota, retry once without search -> then next model
+      function step(i) {
+        if (i >= list.length) {
+          var e = new Error(meta.message || 'كل الموديلات رجّعت خطأ');
+          e.status = meta.status; e.model = meta.model; e.url = meta.url; e.quota = true;
+          throw e;
+        }
+        var model = list[i];
+        return oneCall(model, wantSearch, 1).catch(function (err) {
+          if (err.status) { meta.status = err.status; meta.model = model; meta.url = err.url; meta.message = err.message; }
+          if (isQuota(err)) {
+            // grounding may be what pushed it over: retry the same question without search
+            if (wantSearch && err.searched) {
+              return oneCall(model, false, 0).catch(function (err2) {
+                if (err2.status) { meta.status = err2.status; meta.message = err2.message; }
+                if (isQuota(err2)) return step(i + 1);
+                throw err2;
+              });
+            }
+            return step(i + 1);
           }
-          var parsed = null;
-          try { parsed = JSON.parse(raw); } catch (e) { }
-          if (!parsed) { var e2 = new Error('رد مش JSON'); e2.status = res.status; e2.url = url; e2.model = c.model; throw e2; }
-          var cand = (parsed.candidates && parsed.candidates[0]) || null;
-          var txt = cand && cand.content && cand.content.parts && cand.content.parts[0] && cand.content.parts[0].text;
-          var gm = cand && cand.groundingMetadata;
-          var links = [];
-          if (gm && gm.groundingChunks) {
-            var seen = {};
-            gm.groundingChunks.forEach(function (ch) {
-              var w = (ch && ch.web) || {};
-              if (!w.uri || seen[w.uri]) return;
-              seen[w.uri] = 1;
-              var t = String(w.title || '').replace(/\s*[-|\u2013]\s*YouTube\s*$/i, '').trim();
-              links.push({ uri: w.uri, title: t || w.uri, host: (function (u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })(w.uri) });
-            });
-          }
-          if (!txt && !links.length) {
-            var e3 = new Error('رد فاضي' + (parsed.promptFeedback ? ' · ' + JSON.stringify(parsed.promptFeedback).slice(0, 160) : ''));
-            e3.status = res.status; e3.url = url; e3.model = c.model;
-            throw e3;
-          }
-          return { text: String(txt || '').trim(), links: links, grounded: !!(gm && gm.groundingChunks && gm.groundingChunks.length) };
+          throw err;
         });
-      }).catch(function (err) {
+      }
+
+      return Promise.resolve().then(function () { return step(0); }).catch(function (err) {
         if (!err.status) {
           err.status = 0;
           err.message = err.message === 'Failed to fetch' || !err.message
             ? 'المتصفح رفض الطلب قبل ما يوصل (شبكة أو CORS)'
             : err.message;
         }
-        err.url = err.url || url;
-        err.model = err.model || c.model;
+        err.url = err.url || meta.url;
+        err.model = err.model || meta.model;
+        err.quota = isQuota(err) || !!err.quota;
         throw err;
       });
     }
