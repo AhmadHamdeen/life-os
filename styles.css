@@ -957,5 +957,6 @@ html[data-theme="light"] .strip i { background: rgba(28, 26, 21, .10); }
 .brand-mono{background:transparent;border-radius:0;box-shadow:none;object-fit:contain}
 .brand-stack .brand-mono{height:26px;width:auto}
 .brand .brand-mono{height:34px;width:auto}
-.gate-mark.brand-mono{height:64px;width:auto;margin-bottom:4px}
+.gate-mark.brand-mono,.gate .gate-mark.brand-mono{height:64px;width:auto;margin-bottom:4px;background:transparent!important;box-shadow:none!important;border-radius:0!important}
+:root[data-theme="light"] .gate-mark.brand-mono,:root[data-theme="dark"] .gate-mark.brand-mono{background:transparent!important;box-shadow:none!important}
 :root[data-theme="light"] .brand-mono{filter:saturate(1.05)}
