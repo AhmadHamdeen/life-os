@@ -85,6 +85,10 @@
     }
     if (t.estimateMin) meta.push('<span class="chip">' + App.dur(t.estimateMin) + '</span>');
     if (t.category) meta.push('<span class="chip">' + esc(catLabel(t.category)) + '</span>');
+    var repLabel = App.recur ? App.recur.label(t) : '';
+    if (repLabel) {
+      meta.push('<span class="chip rep" title="' + esc(App.recur.hint(t)) + '">' + ico('repeat', 12) + esc(repLabel) + '</span>');
+    }
     if (t.deadline) {
       var late = t.deadline < L.todayKey() && L.isOpen(t);
       meta.push('<span class="chip ' + (late ? 'bad' : '') + '">' + ico('flag', 12) + esc(App.fmtShort(t.deadline)) + '</span>');
