@@ -465,4 +465,37 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     App.toast(T('التقرير اتصدّر'));
   };
+
+  /* ---------------- "المزيد" hub ---------------- */
+  var MORE_ITEMS = [
+    { id: 'day', label: 'تخطيط اليوم', icon: 'calendar', sub: 'جدول اليوم بالساعات' },
+    { id: 'week', label: 'الخطة الأسبوعية', icon: 'week', sub: 'هدف الأسبوع ومراجعته' },
+    { id: 'month', label: 'الخطة الشهرية', icon: 'target', sub: 'أهداف الشهر والمراحل' },
+    { id: 'goals', label: 'أهداف الحياة', icon: 'shield', sub: 'الأهداف الكبيرة وتقدمها' },
+    { id: 'growth', label: 'مركز النمو', icon: 'sparkle', sub: 'انتصارات ودروس وتأمل يومي' },
+    { id: 'report', label: 'التقرير الشهري', icon: 'doc', sub: 'ملخص الشهر وتصديره' },
+    { id: 'review', label: 'المراجعة', icon: 'check', sub: 'مراجعة اليوم والأسبوع' },
+    { id: 'settings', label: 'الإعدادات', icon: 'settings', sub: 'المظهر، النسخ الاحتياطي، القفل' }
+  ];
+
+  App.views.more = function () {
+    var tiles = MORE_ITEMS.map(function (it) {
+      return '<button class="more-tile" data-act="go" data-to="/' + it.id + '">' +
+        '<span class="more-tile-ico">' + ico(it.icon, 20) + '</span>' +
+        '<span class="more-tile-txt"><b>' + esc(T(it.label)) + '</b>' +
+        '<span class="tiny dim">' + esc(T(it.sub)) + '</span></span>' +
+        '</button>';
+    }).join('');
+    var up = App.reminders.upcoming(1);
+    return '<div class="page-head"><div><h1>' + esc(T('كل الأقسام')) + '</h1>' +
+      '<div class="dim small">' + esc(T('كل حاجة في التطبيق من مكان واحد.')) + '</div></div></div>' +
+      (up.length ? '<div class="card" style="margin-top:12px"><div class="card-head"><div class="card-title">' + esc(T('تنبيهات قادمة')) + '</div></div>' +
+        '<div class="list">' + up.slice(0, 3).map(function (it) {
+          return '<div class="task" data-task-id="' + it.task.id + '"><div style="min-width:0">' +
+            '<div class="task-title">' + esc(it.task.title) + '</div>' +
+            '<div class="task-meta"><span class="chip gold">' + ico('bell', 12) + esc(it.task.reminder.at) + '</span></div></div></div>';
+        }).join('') + '</div></div>' : '') +
+      '<div class="more-tiles">' + tiles + '</div>';
+  };
+
 })();

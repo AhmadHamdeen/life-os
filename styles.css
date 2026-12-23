@@ -960,3 +960,12 @@ html[data-theme="light"] .strip i { background: rgba(28, 26, 21, .10); }
 .gate-mark.brand-mono,.gate .gate-mark.brand-mono{height:64px;width:auto;margin-bottom:4px;background:transparent!important;box-shadow:none!important;border-radius:0!important}
 :root[data-theme="light"] .gate-mark.brand-mono,:root[data-theme="dark"] .gate-mark.brand-mono{background:transparent!important;box-shadow:none!important}
 :root[data-theme="light"] .brand-mono{filter:saturate(1.05)}
+
+/* ---- "المزيد" hub ---- */
+.more-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.more-tile{display:flex;align-items:center;gap:10px;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;color:inherit}
+.more-tile:active{transform:scale(.985)}
+.more-tile-ico{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--gold-soft);color:var(--gold);flex:0 0 auto}
+.more-tile-txt{display:flex;flex-direction:column;min-width:0;gap:2px}
+.more-tile-txt b{font-size:13px;font-weight:600}
+@media (max-width:380px){.more-tiles{grid-template-columns:1fr}}

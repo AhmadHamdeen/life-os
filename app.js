@@ -639,7 +639,7 @@
   } catch (e) {}
 
   /* ---------------- router ---------------- */
-  var ROUTES = ['dashboard', 'tasks', 'day', 'week', 'month', 'review', 'settings', 'habits', 'goals', 'insights', 'growth', 'report'];
+  var ROUTES = ['dashboard', 'tasks', 'day', 'week', 'month', 'review', 'settings', 'habits', 'goals', 'insights', 'growth', 'report', 'more'];
 
   function parseHash() {
     var raw = (location.hash || '').replace(/^#\/?/, '');
