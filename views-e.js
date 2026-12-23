@@ -638,7 +638,9 @@
       }).join('') + '</div>' +
       (state().ui.asstBusy ? '<div class="divider"></div><div class="small dim">' + esc(T('بيفكر…')) + '</div>' : '') +
       (last ? '<div class="divider"></div><div class="small" style="line-height:1.9;white-space:pre-wrap">' + esc(last) + '</div>' : '') +
-      '<div class="tiny dim" style="margin-top:8px">' + esc(state().ui.asstSrc === 'ai' ? T('الرد ده من المساعد الذكي.') : T('بيجاوب من بياناتك المحلية على الجهاز.')) + '</div>' +
+      '<div class="tiny dim" style="margin-top:8px">' + esc(state().ui.asstSrc === 'ai'
+        ? T('الرد ده من المساعد الذكي، واللي اتبعت كان سؤالك بس — من غير أي أسماء أو أرقام من بياناتك.')
+        : T('بيجاوب من بياناتك المحلية على الجهاز.')) + '</div>' +
       aiErrBox() +
       '</div>';
   };
