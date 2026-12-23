@@ -628,16 +628,20 @@
     return '<div class="page-head"><div><h1>' + esc(T('المساعد')) + '</h1>' +
       '<div class="page-sub">' + esc(T('بيجاوب من بياناتك على جهازك، من غير أي سيرفر')) + '</div></div></div>' +
       briefingCard() +
+      suggestionsCard() +
       '<div class="card" style="margin-top:12px"><div class="card-head"><div class="card-title">' + esc(T('اسألني')) + '</div></div>' +
       '<div class="row" style="gap:8px">' +
       '<input class="input" id="asst-q" data-num="digits" style="flex:1" placeholder="' + esc(T('مثال: أهم حاجة النهاردة؟')) + '" value="' + esc(q) + '">' +
       '<button class="btn primary" data-act="asst-ask">' + esc(T('اسأل')) + '</button></div>' +
+      '<label class="asst-search"><input type="checkbox" data-act="asst-search-toggle"' + ((state().ui.asstSearch === true) ? ' checked' : '') + '>' +
+      '<span>' + esc(T('ابحث في النت')) + '</span></label>' +
       '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">' +
       ['النهاردة', 'أهم حاجة', 'متأخر', 'فاضل إيه', 'العادات', 'الالتزام'].map(function (x) {
         return '<button class="btn sm ghost" data-act="asst-quick" data-q="' + esc(x) + '">' + esc(x) + '</button>';
       }).join('') + '</div>' +
       (state().ui.asstBusy ? '<div class="divider"></div><div class="small dim">' + esc(T('بيفكر…')) + '</div>' : '') +
       (last ? '<div class="divider"></div><div class="small" style="line-height:1.9;white-space:pre-wrap">' + esc(last) + '</div>' : '') +
+      linksBlock() +
       '<div class="tiny dim" style="margin-top:8px">' + esc(state().ui.asstSrc === 'ai'
         ? T('الرد ده من المساعد الذكي، واللي اتبعت كان سؤالك بس — من غير أي أسماء أو أرقام من بياناتك.')
         : T('بيجاوب من بياناتك المحلية على الجهاز.')) + '</div>' +
@@ -645,6 +649,66 @@
       '</div>';
   };
 
+
+
+
+  /* suggestions: computed locally, nothing sent until he taps one */
+  function suggestions() {
+    var db = state().db, today = L.todayKey(), ws = db.profile.weekStart;
+    var tasks = db.tasks || [], open = tasks.filter(L.isOpen);
+    var overdue = open.filter(function (t) { return t.date && t.date < today; });
+    var score = (function () {
+      try { var r = L.discipline(tasks, today, { today: today, weekStart: ws, habits: db.habits || [], review: (db.reviews || {})[today] || null }); return Math.round((r && r.score) || 0); } catch (e) { return null; }
+    })();
+    var weeks = (function () { try { return L.weekSeries(tasks, today, 2, ws); } catch (e) { return []; } })();
+    var cur = weeks[weeks.length - 1] || null, prev = weeks[weeks.length - 2] || null;
+    var stalledHabit = (db.habits || []).filter(function (h) {
+      if (!h || h.archived) return false;
+      try { return L.habitConsistency(h, today, ws, 2) === 0; } catch (e) { return false; }
+    })[0];
+    var studyGoal = (db.goals || []).filter(function (g) {
+      return g && g.status !== 'archived' && g.category === 'learning' && !(Number(g.manualProgress) > 0) && !(g.milestones || []).some(function (m) { return m.done; });
+    })[0];
+
+    var out = [];
+    if (overdue.length) out.push({ label: T('اعملي خطة النهاردة'), icon: 'calendar', ask: T('اعملي خطة عملية لليوم ترتب أولوياتي من غير ما أتشتت'), search: false });
+    if (score != null && score < 50 && open.length) out.push({ label: T('نصايح لرفع الالتزام'), icon: 'chart', ask: T('اديني نصايح عملية أرفع بيها التزامي بمهامي اليوم'), search: false });
+    if (cur && prev && prev.planned >= 3 && cur.planned >= 3 && cur.completion < prev.completion - 8) out.push({ label: T('فيديوهات تحفيز قصيرة'), icon: 'sparkle', ask: T('اقترح فيديوهات تحفيز قصيرة تساعدني أرجع للإيقاع'), search: true });
+    if (stalledHabit) out.push({ label: T('رجّع عادة واقفة'), icon: 'flame', open: '/habits' });
+    if (studyGoal) out.push({ label: T('فيديوهات تعليمية قصيرة'), icon: 'doc', ask: T('اقترح فيديوهات تعليمية قصيرة تساعدني أذاكر بتركيز'), search: true });
+    if (!out.length) out.push({ label: T('ابدأ إزاي؟'), icon: 'check', ask: T('اديني خطوة واحدة أبدأ بيها دلوقتي'), search: false });
+    return out.slice(0, 3);
+  }
+
+  function suggestionsCard() {
+    var items = suggestions();
+    return '<div class="card" style="margin-top:12px"><div class="card-head"><div class="card-title">' + esc(T('اقتراحات من بياناتك')) + '</div>' +
+      '<span class="card-sub">' + esc(T('من غير ما يتبعت أي حاجة')) + '</span></div>' +
+      items.map(function (it, i) {
+        var attr = it.open ? 'data-act="go" data-to="' + it.open + '"' : 'data-act="asst-suggest" data-i="' + i + '"';
+        return '<button class="vid-row sugg-row" ' + attr + '>' +
+          '<span class="vid-ico">' + ico(it.icon, 16) + '</span>' +
+          '<span class="vid-txt"><b>' + esc(it.label) + '</b>' +
+          '<span class="tiny dim">' + esc(it.open ? T('افتح الصفحة') : T('اسأل المساعد')) + '</span></span></button>';
+      }).join('') + '</div>';
+  }
+
+  function linksBlock() {
+    var ui = state().ui, links = ui.asstLinks || [];
+    if (!links.length) {
+      if (ui.asstSearched && ui.asstSrc === 'ai' && !ui.asstGrounded) {
+        return '<div class="tiny dim" style="margin-top:8px">' + esc(T('البحث في النت مش متاح للمفتاح/الموديل ده — مفيش لينكات معروضة.')) + '</div>';
+      }
+      return '';
+    }
+    return '<div class="divider"></div><div class="tiny dim" style="margin-bottom:6px">' + esc(T('نتايج من النت')) + '</div>' +
+      links.map(function (l) {
+        return '<a class="vid-row" href="' + esc(l.uri) + '" target="_blank" rel="noopener noreferrer">' +
+          '<span class="vid-ico">' + ico('globe', 16) + '</span>' +
+          '<span class="vid-txt"><b>' + esc(l.title) + '</b>' +
+          '<span class="tiny dim">' + esc(l.host || '') + '</span></span></a>';
+      }).join('');
+  }
 
   function aiErrBox() {
     var e = state().ui.aiErr;
@@ -658,18 +722,32 @@
       '</div>';
   }
 
+  var VIDEO_WORDS = ['فيديو', 'فيديوهات', 'فديو', 'مقطع', 'مقاطع', 'يوتيوب', 'youtube', 'clip', 'video', 'كليب'];
+  function looksForVideos(q) {
+    var t = String(q || '').toLowerCase();
+    return VIDEO_WORDS.some(function (w) { return t.indexOf(w) >= 0; });
+  }
+
   function runAsk(q) {
     state().ui.asstQ = q;
     var ui = state().ui;
     if (!q || !String(q).trim()) { ui.asstLast = T('اكتب سؤالك الأول.'); ui.asstBusy = false; ui.asstSrc = 'local'; App.render(); return; }
     if (App.ai.ready()) {
-      ui.asstBusy = true; ui.asstLast = ''; App.render();
-      App.ai.ask(q).then(function (txt) {
-        ui.asstBusy = false; ui.asstSrc = 'ai'; ui.asstLast = txt; ui.aiErr = null; App.render();
+      var search = ui.asstSearch === true || (ui.asstSearch == null && looksForVideos(q));
+      ui.asstBusy = true; ui.asstLast = ''; ui.asstLinks = []; App.render();
+      App.ai.ask(q, { search: search }).then(function (res) {
+        ui.asstBusy = false; ui.asstSrc = 'ai'; ui.aiErr = null;
+        ui.asstLast = res && res.text ? res.text : '';
+        ui.asstLinks = (res && res.links) || [];
+        ui.asstGrounded = !!(res && res.grounded);
+        ui.asstSearched = search;
+        if (!ui.asstLast && !ui.asstLinks.length) ui.asstLast = T('مفيش نتيجة واضحة للسؤال ده.');
+        App.render();
       }).catch(function (err) {
         ui.asstBusy = false; ui.asstSrc = 'local';
         ui.aiErr = { status: err.status || 0, message: err.message || '', url: err.url || '', model: err.model || '' };
         ui.asstLast = asstAnswer(q) + '\n' + T('(الموديل مش متاح دلوقتي — جاوبت من بياناتك المحلية بس.)');
+        ui.asstLinks = [];
         App.render();
       });
       return;
@@ -687,6 +765,19 @@
     try { document.execCommand('copy'); } catch (e) { }
     el.setAttribute('readonly', 'readonly');
     App.toast(T('اتنسخ'));
+  };
+  App.actions['asst-suggest'] = function (el) {
+    var i = Number(el && el.dataset ? el.dataset.i : -1);
+    var items = suggestions();
+    var it = items[i];
+    if (!it) return;
+    state().ui.asstSearch = it.search ? true : false;
+    state().ui.asstQ = it.ask || '';
+    runAsk(it.ask || '');
+  };
+  App.actions['asst-search-toggle'] = function (el) {
+    state().ui.asstSearch = !!(el && el.checked);
+    App.render();
   };
   App.actions['asst-ask'] = function () {
     var el = document.getElementById('asst-q');

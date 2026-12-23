@@ -9,7 +9,7 @@
   var App = window.App = {};
   var KEY = 'lifeos.v1';
   var SCHEMA = 4;                 // bump when the data shape changes
-  var APP_VERSION = '2.9.3';      // shown in Settings, must match sw.js VERSION
+  var APP_VERSION = '2.9.4';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -1335,7 +1335,9 @@
         model: c.model
       };
     },
-    ask: function (question) {
+    ask: function (question, opts) {
+      opts = opts || {};
+      var useSearch = !!opts.search;
       var c = AI.cfg();
       // privacy: only the typed question leaves the device. No task/habit/reminder titles,
       // no times, no activity numbers. AI.summary() stays unused until a per-ask opt-in exists.
@@ -1351,7 +1353,10 @@
       var gen = { maxOutputTokens: 1200 };
       // Gemini 3 non-lite models spend output tokens on thinking; turn that off for a full answer
       if (/^gemini-3/.test(c.model) && c.model.indexOf('lite') < 0) gen.thinkingConfig = { thinkingBudget: 0 };
-      var payload = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: gen });
+      var reqBody = { contents: [{ parts: [{ text: prompt }] }], generationConfig: gen };
+      // Google Search grounding: the query is the typed question only, nothing else
+      if (useSearch) reqBody.tools = [{ google_search: {} }];
+      var payload = JSON.stringify(reqBody);
       function send(triesLeft) {
         return fetch(url, {
           method: 'POST',
@@ -1387,12 +1392,24 @@
           if (!parsed) { var e2 = new Error('رد مش JSON'); e2.status = res.status; e2.url = url; e2.model = c.model; throw e2; }
           var cand = (parsed.candidates && parsed.candidates[0]) || null;
           var txt = cand && cand.content && cand.content.parts && cand.content.parts[0] && cand.content.parts[0].text;
-          if (!txt) {
+          var gm = cand && cand.groundingMetadata;
+          var links = [];
+          if (gm && gm.groundingChunks) {
+            var seen = {};
+            gm.groundingChunks.forEach(function (ch) {
+              var w = (ch && ch.web) || {};
+              if (!w.uri || seen[w.uri]) return;
+              seen[w.uri] = 1;
+              var t = String(w.title || '').replace(/\s*[-|\u2013]\s*YouTube\s*$/i, '').trim();
+              links.push({ uri: w.uri, title: t || w.uri, host: (function (u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })(w.uri) });
+            });
+          }
+          if (!txt && !links.length) {
             var e3 = new Error('رد فاضي' + (parsed.promptFeedback ? ' · ' + JSON.stringify(parsed.promptFeedback).slice(0, 160) : ''));
             e3.status = res.status; e3.url = url; e3.model = c.model;
             throw e3;
           }
-          return String(txt).trim();
+          return { text: String(txt || '').trim(), links: links, grounded: !!(gm && gm.groundingChunks && gm.groundingChunks.length) };
         });
       }).catch(function (err) {
         if (!err.status) {
