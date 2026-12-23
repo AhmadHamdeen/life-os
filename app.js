@@ -717,7 +717,7 @@
     return '' +
       '<div class="app">' +
       '<aside class="side">' +
-      '<div class="brand"><img class="brand-mark" src="brand-mark.png" alt="LifeMax" width="42" height="42"><div><div class="brand-name">LifeMax</div>' +
+      '<div class="brand"><img class="brand-mono" src="brand-mono.png" alt="LifeMax" width="88" height="47"><div><div class="brand-name">LifeMax</div>' +
       '<div class="brand-sub">' + T('بيانات محفوظة على جهازك') + '</div></div></div>' +
       '<nav class="nav">' + nav + '</nav>' +
       '<div class="nav-spacer"></div>' +
@@ -730,7 +730,7 @@
       (p.passcode ? '<button class="nav-item" data-act="lock-now">' + ico('lock') + '<span>' + T('قفل الآن') + '</span></button>' : '') +
       '</div></aside>' +
       '<div>' +
-      '<header class="topbar"><div class="brand-stack"><img class="brand-mark" src="brand-mark.png" alt="LifeMax" width="30" height="30">' +
+      '<header class="topbar"><div class="brand-stack"><img class="brand-mono" src="brand-mono.png" alt="LifeMax" width="56" height="30">' +
       '<div class="tb-title">LifeMax</div></div>' +
       '<div class="row" style="gap:4px">' +
       '<button class="icon-btn" data-act="theme-toggle" title="' + T('تبديل المظهر') + '">' + ico(resolvedTheme() === 'dark' ? 'sun' : 'moon') + '</button>' +
@@ -746,7 +746,7 @@
   /* ---------------- gate / lock ---------------- */
   function gateHTML() {
     return '<div class="gate"><div class="gate-card">' +
-      '<img class="gate-mark" src="brand-mark.png" alt="LifeMax" width="54" height="54">' +
+      '<img class="gate-mark brand-mono" src="brand-mono.png" alt="LifeMax" width="132" height="70">' +
       '<h1>LifeMax</h1>' +
       '<p class="lead">' + T('نظامك الشخصي للمهام والتخطيط. بياناتك بتتحفظ على جهازك، ومفيش سيرفر بيشوفها.') + '</p>' +
       '<form id="gate-form">' +

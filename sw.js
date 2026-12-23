@@ -5,7 +5,7 @@
    (data lives in localStorage, which this never touches).
    Bump VERSION on every release.
    ============================================================ */
-const VERSION = 'los-v2.5.0';
+const VERSION = 'los-v2.5.1';
 const CORE = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ const CORE = [
   './manifest.json',
   './brand-mark.png',
   './brand-logo.png',
+  './brand-mono.png',
   './icon-512.png',
   './apple-touch-icon.png',
   './favicon-32.png',
