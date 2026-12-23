@@ -205,14 +205,24 @@
         (t.end ? '<span class="chip">→ ' + esc(t.end) + '</span>' : '') + '</div></div></div>';
     }).join('') : '<div class="dim small">' + T('مفيش مواعيد محددة النهاردة — ضيف مهمة بوقت وهتظهر هنا.') + '</div>';
 
+    // every score part opens the page it is about
+    var chev = function () { return '<span class="chev">' + ico(App.lang() === 'en' ? 'right' : 'left', 15) + '</span>'; };
+    var statLink = function (k, v, to) {
+      return '<button class="stat-line tap-row" data-act="nav" data-to="' + to + '">' +
+        '<span class="k">' + esc(k) + '</span>' +
+        '<span class="v-end"><span class="v num">' + v + '</span>' + chev() + '</span></button>';
+    };
     var comps = disc.components.map(function (c) {
       var name = c.key === 'tasks' ? T('المهام') : c.key === 'habits' ? T('عادات')
         : c.key === 'adherence' ? T('الالتزام بالجدول') : T('مراجعة اليوم');
+      var to = c.key === 'tasks' ? 'tasks' : c.key === 'habits' ? 'habits'
+        : c.key === 'adherence' ? 'day' : 'review';
       var val = c.active ? Math.round(c.raw * 100) + '%' : '—';
       var note = c.active ? (Math.round(c.effective * 100) + '%') : T('لسه');
-      return '<div class="comp"><div class="comp-top"><span class="comp-name">' + esc(name) + '</span>' +
-        '<span class="comp-pct">' + esc(val) + ' · ' + esc(note) + '</span></div>' +
-        '<div class="bar sm" style="grid-column:1/-1"><i style="width:' + (c.active ? Math.round(c.raw * 100) : 0) + '%"></i></div></div>';
+      return '<button class="comp tap-row" data-act="nav" data-to="' + to + '">' +
+        '<div class="comp-top"><span class="comp-name">' + esc(name) + '</span>' +
+        '<span class="comp-end"><span class="comp-pct">' + esc(val) + ' · ' + esc(note) + '</span>' + chev() + '</span></div>' +
+        '<div class="bar sm" style="grid-column:1/-1"><i style="width:' + (c.active ? Math.round(c.raw * 100) : 0) + '%"></i></div></button>';
     }).join('');
 
     return '' +
@@ -276,17 +286,17 @@
       '<div style="font-size:34px;font-weight:700;color:var(--gold);line-height:1" class="num">' + num(streak) + '</div>' +
       '<div class="small dim">' + T('يوم متتالي بسكور ٦٠ أو أكتر') + '</div></div>' +
       '<div class="divider"></div>' +
-      '<div class="stat-line"><span class="k">' + T('أطول سلسلة عادة') + '</span><span class="v num">' + num(habStreak) + ' ' + T('فترة') + '</span></div>' +
-      '<div class="stat-line"><span class="k">' + T('عادات النهاردة') + '</span><span class="v num">' + num(habMet.met) + '/' + num(habMet.total) + '</span></div>' +
-      '<div class="stat-line"><span class="k">' + T('متوسط تقدم الأهداف') + '</span><span class="v num">' + goalAvg + '%</span></div>' +
+      statLink(T('أطول سلسلة عادة'), num(habStreak) + ' ' + T('فترة'), 'habits') +
+      statLink(T('عادات النهاردة'), num(habMet.met) + '/' + num(habMet.total), 'habits') +
+      statLink(T('متوسط تقدم الأهداف'), goalAvg + '%', 'goals') +
       '<div class="row" style="margin-top:10px;gap:6px">' +
       '<button class="btn sm ghost" data-act="nav" data-to="habits">' + T('العادات') + '</button>' +
       '<button class="btn sm ghost" data-act="nav" data-to="goals">' + T('الأهداف') + '</button>' +
       '</div>' +
       '<div class="divider"></div>' +
-      '<div class="stat-line"><span class="k">' + T('تقدم الأسبوع') + '</span><span class="v num">' + weekPva.completion + '%</span></div>' +
+      statLink(T('تقدم الأسبوع'), weekPva.completion + '%', 'week') +
       '<div class="bar sm" style="margin-bottom:8px"><i style="width:' + weekPva.completion + '%"></i></div>' +
-      '<div class="stat-line"><span class="k">' + T('تقدم الشهر') + '</span><span class="v num">' + monthPva.completion + '%</span></div>' +
+      statLink(T('تقدم الشهر'), monthPva.completion + '%', 'month') +
       '<div class="bar sm"><i style="width:' + monthPva.completion + '%"></i></div>' +
       '<div class="row" style="margin-top:12px;gap:6px">' +
       '<button class="btn sm ghost" data-act="nav" data-to="week">' + T('الأسبوع') + '</button>' +
@@ -306,8 +316,9 @@
         }).join('') + '</div>' +
         '<div class="row" style="margin-top:10px"><button class="btn sm ghost" data-act="nav" data-to="habits">' + T('كل العادات') + '</button></div></div>' : '') +
 
-      '<div class="card"><div class="card-head"><div class="card-title">' + T('آخر ٧ أيام') + '</div>' +
-      '<span class="card-sub">' + T('سكور الالتزام') + '</span></div>' +
+      '<div class="card"><button class="card-head tap-row" data-act="nav" data-to="insights">' +
+      '<span class="card-title">' + T('آخر ٧ أيام') + '</span>' +
+      '<span class="comp-end"><span class="card-sub">' + T('سكور الالتزام') + '</span>' + chev() + '</span></button>' +
       App.bars(trend, { w: 240, h: 70 }) + '</div>' +
       '</div></div>';
   };

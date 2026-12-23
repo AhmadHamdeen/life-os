@@ -9,7 +9,7 @@
   var App = window.App = {};
   var KEY = 'lifeos.v1';
   var SCHEMA = 4;                 // bump when the data shape changes
-  var APP_VERSION = '2.9.1';      // shown in Settings, must match sw.js VERSION
+  var APP_VERSION = '2.9.3';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -82,6 +82,10 @@
     'السبت': 'Saturday', 'الأحد': 'Sunday', 'الاثنين': 'Monday',
     'الإثنين': 'Monday', 'الثلاثاء': 'Tuesday', 'الأربعاء': 'Wednesday',
     'الخميس': 'Thursday', 'الجمعة': 'Friday',
+    'التكرار': 'Repeat', 'مرة واحدة': 'One time', 'يومي': 'Daily', 'أسبوعي': 'Weekly',
+    'شهري': 'Monthly', 'أيام معينة من الأسبوع': 'Specific weekdays', 'أيام معينة': 'Specific days',
+    'المهمة المتكررة بترجع لوحدها في ميعادها الجاي أول ما تعلّم عليها خلصت.': 'A repeating task comes back on its next date as soon as you mark it done.',
+    'هترجع تاني': 'Comes back', 'بتتكرر': 'Repeats',
     'يناير': 'January', 'فبراير': 'February', 'مارس': 'March', 'أبريل': 'April',
     'مايو': 'May', 'يونيو': 'June', 'يوليو': 'July', 'أغسطس': 'August',
     'سبتمبر': 'September', 'أكتوبر': 'October', 'نوفمبر': 'November', 'ديسمبر': 'December',
@@ -463,7 +467,8 @@
     moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
     doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-    bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>'
+    bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+    repeat: '<path d="M4 12a8 8 0 0 1 13.7-5.7L20 8"/><path d="M20 4v4h-4"/><path d="M20 12a8 8 0 0 1-13.7 5.7L4 16"/><path d="M4 20v-4h4"/>'
   };
   function ico(name, size) {
     var s = size || 18;
@@ -538,6 +543,7 @@
       t.status = t.status || 'todo';
       t.priority = t.priority || 'medium';
       if (t.order == null) t.order = 0;
+      Recur.normalize(t);
     });
     return d;
   }
@@ -763,6 +769,7 @@
       '<header class="topbar"><div class="brand-stack"><img class="brand-mono" src="brand-mono.png" alt="LifeMax" width="56" height="30">' +
       '<div class="tb-title">LifeMax</div></div>' +
       '<div class="row" style="gap:4px">' +
+      '<button class="icon-btn assist-btn" data-act="go" data-to="/assistant" title="' + T('المساعد') + '" aria-label="' + esc(T('المساعد')) + '">' + ico('sparkle') + '</button>' +
       '<button class="icon-btn" data-act="theme-toggle" title="' + T('تبديل المظهر') + '">' + ico(resolvedTheme() === 'dark' ? 'sun' : 'moon') + '</button>' +
       '<button class="icon-btn" data-act="lang-toggle" title="Language">' + ico('globe') + '</button>' +
       (p.passcode ? '<button class="icon-btn" data-act="lock-now">' + ico('lock') + '</button>' : '') +
@@ -981,6 +988,151 @@
   App.getTask = getTask; App.delTask = delTask; App.weekObj = weekObj; App.monthObj = monthObj;
   App.isoNow = isoNow; App.nowMin = nowMin;
 
+  /* ---------------- repeating tasks ----------------
+     One live occurrence at a time. Marking a repeating task done keeps that
+     finished copy in its day (so the day's stats and history stay true) and
+     creates the next occurrence in the same series. Nothing is generated on
+     load, so opening the app twice can never duplicate an occurrence.        */
+  var REP_TYPES = { none: 'مرة واحدة', daily: 'يومي', weekly: 'أسبوعي', monthly: 'شهري', weekdays: 'أيام معينة من الأسبوع' };
+  var DOW_FULL = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  function dayDiff(a, b) {
+    function ms(k) { var p = String(k).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]).getTime(); }
+    return Math.round((ms(a) - ms(b)) / 864e5);
+  }
+  var Recur = {
+    TYPES: REP_TYPES,
+    DAY_NAMES: DOW_FULL,
+    WEEK: [6, 0, 1, 2, 3, 4, 5],          // Saturday first, the week he uses
+    rule: function (t) {
+      var r = t && t.repeat;
+      if (!r || !r.type || r.type === 'none' || !REP_TYPES[r.type]) return null;
+      var days = [];
+      if (Array.isArray(r.days)) days = r.days.map(Number).filter(function (d) { return d >= 0 && d <= 6; });
+      if (r.type === 'weekdays' && !days.length) return null;
+      return { type: r.type, days: days, anchorDay: Number(r.anchorDay) || null };
+    },
+    isRecurring: function (t) { return !!Recur.rule(t); },
+    normalize: function (t) {
+      if (!t) return t;
+      var r = Recur.rule(t);
+      if (!r) { t.repeat = null; return t; }
+      var keep = { type: r.type, days: r.days };
+      if (r.anchorDay) keep.anchorDay = r.anchorDay;
+      t.repeat = keep;
+      if (!t.seriesId) t.seriesId = t.id || L.uid('r');
+      return t;
+    },
+    normalizeAll: function (tasks) { (tasks || []).forEach(function (t) { Recur.normalize(t); }); },
+    label: function (t) {
+      var r = Recur.rule(t);
+      if (!r) return '';
+      // short form for the task card; the editor select spells it out
+      return r.type === 'weekdays' ? T('أيام معينة') : T(REP_TYPES[r.type]);
+    },
+    daysText: function (t) {
+      var r = Recur.rule(t);
+      if (!r || r.type !== 'weekdays') return '';
+      return Recur.WEEK.filter(function (d) { return r.days.indexOf(d) >= 0; })
+        .map(function (d) { return T(DOW_FULL[d]); }).join('، ');
+    },
+    hint: function (t) {
+      var r = Recur.rule(t);
+      if (!r) return '';
+      if (r.type === 'weekdays') return Recur.daysText(t);
+      return Recur.label(t);
+    },
+    // the occurrence after fromKey
+    next: function (fromKey, r) {
+      if (!fromKey || !r) return null;
+      if (r.type === 'daily') return L.addDays(fromKey, 1);
+      if (r.type === 'weekly') return L.addDays(fromKey, 7);
+      if (r.type === 'monthly') {
+        var p = String(fromKey).split('-').map(Number);
+        var y = p[0], m = p[1] - 1, d = Number(r.anchorDay) || p[2];
+        var nm = m + 1, ny = y;
+        if (nm > 11) { nm = 0; ny = y + 1; }
+        var lastDay = new Date(ny, nm + 1, 0).getDate();
+        var nd = Math.min(d, lastDay);
+        return ny + '-' + ('0' + (nm + 1)).slice(-2) + '-' + ('0' + nd).slice(-2);
+      }
+      if (r.type === 'weekdays') {
+        for (var i = 1; i <= 21; i++) {
+          var k = L.addDays(fromKey, i);
+          if (r.days.indexOf(L.weekdayOf(k)) >= 0) return k;
+        }
+      }
+      return null;
+    },
+    // create the next occurrence of a repeating task (idempotent per series+date)
+    spawn: function (t) {
+      var r = Recur.rule(t);
+      if (!r || !t || !t.date) return null;
+      if (!t.seriesId) t.seriesId = t.id || L.uid('r');
+      var next = Recur.next(t.date, r);
+      if (!next) return null;
+      var db = state.db;
+      var same = (db.tasks || []).filter(function (x) { return x.seriesId === t.seriesId && x.date === next; })[0];
+      if (same) { t.nextId = same.id; return same; }
+      var delta = dayDiff(next, t.date);
+      var child = {
+        id: L.uid('t'), title: t.title, category: t.category || 'work', priority: t.priority || 'medium',
+        date: next, start: t.start || '', end: t.end || '',
+        estimateMin: t.estimateMin || '', actualMin: '',
+        deadline: t.deadline ? L.addDays(t.deadline, delta) : '',
+        notes: t.notes || '', goalId: t.goalId || '', lifeGoalId: t.lifeGoalId || '',
+        subtasks: (t.subtasks || []).map(function (s) { return { id: L.uid('s'), title: s.title, done: false }; }),
+        reminder: (t.reminder && t.reminder.at) ? { at: t.reminder.at, lead: Number(t.reminder.lead) || 0, notifiedAt: null } : null,
+        status: 'todo', createdAt: isoNow(), order: t.order == null ? 0 : t.order,
+        deferCount: 0, repeat: { type: r.type, days: r.days.slice() }, seriesId: t.seriesId, prevId: t.id
+      };
+      if (r.anchorDay) child.repeat.anchorDay = r.anchorDay;
+      db.tasks.push(child);
+      t.nextId = child.id;
+      return child;
+    },
+    // undoing a completion takes back the copy it created, if nobody touched it
+    removeNext: function (t) {
+      if (!t || !t.nextId) return false;
+      var db = state.db;
+      var child = (db.tasks || []).filter(function (x) { return x.id === t.nextId; })[0];
+      t.nextId = null;
+      if (!child) return false;
+      if (child.status !== 'todo' || child.completedAt || child.nextId) return false;
+      db.tasks = db.tasks.filter(function (x) { return x.id !== child.id; });
+      return true;
+    },
+    afterStatus: function (t) {
+      if (!t) return null;
+      if (t.status === 'done') return Recur.isRecurring(t) ? Recur.spawn(t) : null;
+      Recur.removeNext(t);
+      return null;
+    },
+    // an open repeating task whose date has passed moves to its current occurrence,
+    // so the day list always shows today's one (and nothing piles up as overdue)
+    roll: function (today) {
+      var db = state.db, moved = 0;
+      (db.tasks || []).forEach(function (t) {
+        var r = Recur.rule(t);
+        if (!r || !t.date || t.date >= today || !L.isOpen(t)) return;
+        var next = t.date, guard = 0;
+        while (next < today && guard++ < 400) {
+          var n2 = Recur.next(next, r);
+          if (!n2 || n2 === next) break;
+          next = n2;
+        }
+        if (next !== t.date && next >= today) {
+          t.date = next;
+          if (t.reminder) t.reminder.notifiedAt = null;
+          t.updatedAt = isoNow();
+          moved++;
+        }
+      });
+      return moved;
+    }
+  };
+  App.recur = Recur;
+  App.migrate = migrate;
+
   /* ---------------- global events ---------------- */
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');
@@ -1150,6 +1302,7 @@
     }
     state.ui.calMonth = L.monthKey(L.todayKey());
     state.ui.reviewDay = L.todayKey();
+    try { if (state.db && state.db.tasks && Recur.roll(L.todayKey())) save({ silent: true }); } catch (e) { }
     render();
     registerSW();
     Reminders.start();

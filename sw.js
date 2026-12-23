@@ -5,7 +5,7 @@
    (data lives in localStorage, which this never touches).
    Bump VERSION on every release.
    ============================================================ */
-const VERSION = 'los-v2.9.1';
+const VERSION = 'los-v2.9.3';
 const CORE = [
   './',
   './index.html',

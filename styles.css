@@ -513,8 +513,9 @@ input, textarea, select { font-family: inherit; font-size: inherit; }
 .input::placeholder { color: var(--ink-3); }
 .input:focus { border-color: var(--gold-2); box-shadow: 0 0 0 3px rgba(217, 178, 106, .12); }
 textarea.input { resize: vertical; min-height: 74px; line-height: 1.6; }
-select.input { appearance: none; background-image: linear-gradient(45deg, transparent 49%, var(--ink-3) 50%), linear-gradient(135deg, var(--ink-3) 50%, transparent 51%); background-position: calc(100% - 16px) 55%, calc(100% - 11px) 55%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-inline-end: 30px; }
-body[dir="ltr"] select.input { background-position: 16px 55%, 11px 55%; }
+/* the caret sits at the inline-end, far from the label text */
+select.input { appearance: none; background-image: linear-gradient(45deg, transparent 49%, var(--ink-3) 50%), linear-gradient(135deg, var(--ink-3) 50%, transparent 51%); background-position: 16px 55%, 11px 55%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-inline-end: 30px; }
+body[dir="ltr"] select.input { background-position: calc(100% - 16px) 55%, calc(100% - 11px) 55%; }
 
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .form-grid .full { grid-column: 1 / -1; }
@@ -1093,3 +1094,20 @@ html[data-theme="light"] .strip i { background: rgba(28, 26, 21, .10); }
   }
   .modal-foot { bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); }
 }
+
+/* ---------- tappable rows: score parts open the page they are about ---------- */
+.tap-row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.comp, button.stat-line, button.card-head {
+  width: 100%; text-align: start; background: none; border: 0; font: inherit; color: inherit;
+  border-radius: 10px;
+}
+button.stat-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 6px; margin-inline: -6px; }
+button.stat-line + button.stat-line { border-top: 1px solid var(--line-2); }
+.score-panel button.comp { padding: 9px 6px; margin-inline: -6px; }
+button.comp + button.comp { border-top: 1px solid var(--line-2); }
+button.comp:hover, button.stat-line:hover, button.card-head:hover { background: var(--tint-1); }
+button.comp:active, button.stat-line:active, button.card-head:active { transform: scale(.995); }
+button.card-head { padding: 0; margin-bottom: 0; }
+.comp-end, .v-end { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.chev { display: inline-flex; align-items: center; color: var(--ink-3); flex: none; }
+.tap-row:hover .chev, .tap-row:active .chev { color: var(--gold); }

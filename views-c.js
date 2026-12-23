@@ -203,7 +203,7 @@
       '</div>' +
 
       '<div class="card"><div class="card-head"><div class="card-title">' + T('حول') + '</div>' +
-      '<span class="card-sub">v1 · ' + T('المرحلة الأولى') + '</span></div>' +
+      '<span class="card-sub num" dir="ltr">v' + esc(App.version) + '</span></div>' +
       '<div class="small muted" style="line-height:1.9">' + T('LifeMax نسخة أولى شغالة على جهازك: مهام، تخطيط يومي وأسبوعي وشهري، أهداف شهرية، سكور التزام، ومراجعات.') + '</div>' +
       '<div class="divider"></div>' +
       '<div class="tiny dim" style="line-height:1.9">' +
@@ -240,6 +240,11 @@
       estimateMin: '', actualMin: '', deadline: '', notes: '', status: 'todo', subtasks: []
     };
     var mk = L.monthKey(t.date || L.todayKey());
+    var repRule = App.recur.rule(t) || { type: 'none', days: [] };
+    var repDays = (repRule.type === 'weekdays' && repRule.days.length) ? repRule.days : [L.weekdayOf(t.date || L.todayKey())];
+    var repOptions = ['none', 'daily', 'weekly', 'monthly', 'weekdays'].map(function (k) {
+      return '<option value="' + k + '"' + (repRule.type === k ? ' selected' : '') + '>' + esc(T(App.recur.TYPES[k])) + '</option>';
+    }).join('');
     var goals = (db.months[mk] && db.months[mk].goals) || [];
     var lifeGoals = (db.goals || []).filter(function (g) { return g.status !== 'archived'; });
     var opts = function (map, val) {
@@ -275,6 +280,15 @@
       '<div class="field"><label>' + T('المدة المتوقعة (دقيقة)') + '</label><input class="input" type="text" inputmode="numeric" data-num="int" min="0" step="5" name="estimateMin" value="' + esc(t.estimateMin || '') + '"></div>' +
       '<div class="field"><label>' + T('الوقت الفعلي (دقيقة)') + '</label><input class="input" type="text" inputmode="numeric" data-num="int" min="0" step="5" name="actualMin" value="' + esc(t.actualMin || '') + '"></div>' +
       '<div class="field"><label>' + T('الموعد النهائي') + '</label><input class="input" type="date" name="deadline" value="' + esc(t.deadline || '') + '"></div>' +
+      '<div class="field full"><label>' + T('التكرار') + '</label>' +
+      '<select class="input" name="repeatType">' + repOptions + '</select>' +
+      '<div class="rep-days" id="rep-days" style="display:' + (repRule.type === 'weekdays' ? 'flex' : 'none') + '">' +
+      App.recur.WEEK.map(function (d) {
+        return '<label class="rep-day"><input type="checkbox" name="repDays" value="' + d + '"' + (repDays.indexOf(d) >= 0 ? ' checked' : '') + '>' +
+          '<span>' + esc(T(App.recur.DAY_NAMES[d])) + '</span></label>';
+      }).join('') + '</div>' +
+      '<div class="tiny dim" style="margin-top:2px">' + esc(T('المهمة المتكررة بترجع لوحدها في ميعادها الجاي أول ما تعلّم عليها خلصت.')) + '</div>' +
+      '</div>' +
       (goals.length ? '<div class="field"><label>' + T('مرتبط بهدف الشهر') + '</label><select class="input" name="goalId">' +
         '<option value="">' + T('بدون') + '</option>' + goals.map(function (g) {
           return '<option value="' + g.id + '"' + (t.goalId === g.id ? ' selected' : '') + '>' + esc(g.title) + '</option>';
@@ -315,6 +329,12 @@
       e.preventDefault();
       saveTaskFromForm(form, t);
     });
+    var repSel = form.querySelector('[name="repeatType"]');
+    var repBox = $('#rep-days', form);
+    function syncRep() {
+      if (repBox) repBox.style.display = (repSel && repSel.value === 'weekdays') ? 'flex' : 'none';
+    }
+    if (repSel) { repSel.addEventListener('change', syncRep); syncRep(); }
   }
   App.openEditor = openEditor;
 
@@ -346,6 +366,19 @@
       subtasks: subs,
       updatedAt: App.isoNow()
     };
+    var repType = String(fd.get('repeatType') || 'none');
+    if (!App.recur.TYPES[repType] || repType === 'none') repType = 'none';
+    var repPicked = $$('[name="repDays"]', form).filter(function (c) { return c.checked; })
+      .map(function (c) { return Number(c.value); })
+      .filter(function (d) { return d >= 0 && d <= 6; });
+    if (repType === 'weekdays' && !repPicked.length) repPicked = [L.weekdayOf(data.date || L.todayKey())];
+    data.repeat = null;
+    if (repType !== 'none') {
+      data.repeat = { type: repType, days: repType === 'weekdays' ? repPicked : [] };
+      if (repType === 'monthly') data.repeat.anchorDay = Number(String(data.date).slice(8, 10)) || null;
+      else if (original && original.repeat && Number(original.repeat.anchorDay)) data.repeat.anchorDay = Number(original.repeat.anchorDay);
+      data.seriesId = (original && (original.seriesId || original.id)) || null;
+    }
     var remOn = !!(form.querySelector('[name="remOn"]') || {}).checked;
     var leadSel = Number((form.querySelector('[name="remLead"]') || {}).value);
     var lead = leadSel === -1 ? Math.max(0, App.toNum((form.querySelector('[name="remCustom"]') || {}).value)) : (leadSel || 0);
@@ -360,13 +393,17 @@
       if (t) {
         if (data.date && t.date && data.date > t.date) t.deferCount = (Number(t.deferCount) || 0) + 1;
         Object.assign(t, data);
+        if (!t.seriesId && t.repeat) t.seriesId = t.id;
         if (data.status === 'done' && !t.completedAt) t.completedAt = App.isoNow();
         if (data.status !== 'done') t.completedAt = null;
+        App.recur.afterStatus(t);
       }
     } else {
       var nt = Object.assign({ id: L.uid('t'), createdAt: App.isoNow(), order: 999 }, data);
+      if (nt.repeat && !nt.seriesId) nt.seriesId = nt.id;
       if (nt.status === 'done') nt.completedAt = App.isoNow();
       db.tasks.push(nt);
+      if (nt.status === 'done') App.recur.afterStatus(nt);
     }
     App.save();
     App.closeModal();
@@ -467,8 +504,10 @@
     if (t.status === 'done') { t.status = 'todo'; t.completedAt = null; }
     else { t.status = 'done'; t.completedAt = App.isoNow(); }
     t.updatedAt = App.isoNow();
+    var next = App.recur.afterStatus(t);
     App.save();
     App.render();
+    if (next) App.toast(T('هترجع تاني') + ' ' + App.fmtShort(next.date));
   };
   A['subtask-toggle'] = function (el) {
     var t = App.getTask(el.dataset.id);
@@ -743,6 +782,8 @@
     if (yes) yes.addEventListener('click', function () {
       try { localStorage.setItem('lifeos.preimport', JSON.stringify(state.db)); } catch (err) { }
       data.v = App.schema || 2;
+      if (App.migrate) data = App.migrate(data) || data;
+      if (App.recur) App.recur.normalizeAll(data.tasks);
       state.db = data;
       state.db.profile = state.db.profile || {};
       state.db.profile.onboarded = true;
