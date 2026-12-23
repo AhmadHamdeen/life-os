@@ -397,5 +397,10 @@
     if (row) row.remove();
   };
 
-  App.boot();
+  // boot after every view file has registered (views-e.js loads after this one)
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { App.boot(); });
+  } else {
+    App.boot();
+  }
 })();

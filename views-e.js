@@ -1,0 +1,468 @@
+/* ============================================================
+   MY LIFE OS — views-e.js
+   Phase 3: analytics, growth centre, monthly report.
+   Every number here is computed from the user's own data.
+   ============================================================ */
+(function () {
+  'use strict';
+  var App = window.App, L = window.LOS;
+  App.views = App.views || {};
+
+  function T(s, v) { return App.T(s, v); }
+  function esc(s) { return App.esc(s); }
+  function num(n) { return App.num(n); }
+  function ico(n, s) { return App.ico(n, s); }
+  function chip(t, c) { return App.chip(t, c); }
+  function bars(d, o) { return App.bars(d, o); }
+  function state() { return App.state; }
+  function lang() { return App.lang(); }
+
+  function pct(v) { return num(Math.round(Number(v) || 0)) + '%'; }
+  function hours(min) { return L.fmtDuration(min); }
+  function txt(o) { return lang() === 'en' ? o.en : o.ar; }
+  function dowName(i) { return lang() === 'en' ? L.DOW_EN[i] : L.DOW_AR[i]; }
+
+  function kpi(label, value, foot, gold) {
+    return '<div class="card kpi"><div class="kpi-label">' + esc(label) + '</div>' +
+      '<div class="kpi-value' + (gold ? ' is-gold' : '') + '">' + value + '</div>' +
+      (foot ? '<div class="kpi-foot">' + foot + '</div>' : '') + '</div>';
+  }
+
+  function emptyCard(icon, title, sub) {
+    return App.emptyState(icon, title, sub, '');
+  }
+
+  /* ============================================================
+     ANALYTICS
+     ============================================================ */
+  App.views.insights = function () {
+    var db = state().db, today = L.todayKey(), ws = db.profile.weekStart;
+    var nowMin = App.nowMin();
+    var tasks = db.tasks || [];
+    var days30 = L.completionSeries(tasks, today, 30, nowMin);
+    var last30 = days30.filter(function (d) { return d.total > 0; });
+    var done30 = last30.reduce(function (s, d) { return s + d.done; }, 0);
+    var planned30 = last30.reduce(function (s, d) { return s + d.total; }, 0);
+    var completion30 = planned30 ? Math.round(100 * done30 / planned30) : 0;
+
+    var scores = L.disciplineSeries(tasks, today, 30, { weekStart: ws, habits: db.habits || [], reviews: db.reviews || {} })
+      .filter(function (d) { return d.active; });
+    var avgScore = scores.length ? Math.round(scores.reduce(function (s, d) { return s + d.score; }, 0) / scores.length) : null;
+    var st = L.streak(tasks, { today: today, weekStart: ws, habits: db.habits || [], reviews: db.reviews || {} });
+
+    var last7 = L.planVsActual(tasks, L.seriesDays(7, today));
+    var adherence7 = (function () {
+      var vals = L.seriesDays(7, today).map(function (d) { return L.dayStats(tasks, d, d === today ? nowMin : null); })
+        .filter(function (x) { return x.adherence != null; });
+      return vals.length ? Math.round(vals.reduce(function (s, x) { return s + x.adherence; }, 0) / vals.length) : null;
+    })();
+
+    var kpis = '<div class="grid g-2 kpi-grid">' +
+      kpi(T('إنجاز آخر ٣٠ يوم'), pct(completion30), App.ratio(num(done30), num(planned30)) + ' ' + T('مهمة'), true) +
+      kpi(T('الالتزام بالجدول'), adherence7 == null ? '—' : pct(adherence7), T('آخر ٧ أيام'), false) +
+      kpi(T('متوسط سكور الالتزام'), avgScore == null ? '—' : num(avgScore), T('آخر ٣٠ يوم'), false) +
+      kpi(T('سلسلة الالتزام'), num(st.current), T('يوم متتالي بسكور ٦٠+'), false) +
+      '</div>';
+
+    // daily trend
+    var d14 = L.completionSeries(tasks, today, 14, nowMin);
+    var dailyBars = bars(d14.map(function (d) {
+      return { value: d.completion, hot: d.date === today, label: String(Number(d.date.slice(8))) };
+    }), { w: 300, h: 84 });
+    var bestDay = d14.filter(function (d) { return d.total; }).sort(function (a, b) { return b.completion - a.completion; })[0];
+    var dailyCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('الاتجاه اليومي') + '</div>' +
+      '<span class="card-sub">' + T('آخر ١٤ يوم') + '</span></div>' +
+      (d14.some(function (d) { return d.total; }) ? dailyBars : emptyCard('chart', T('لسه مفيش بيانات'), T('سجّل مهام على أيام ورجع هنا.'))) +
+      (bestDay ? '<div class="tiny dim" style="margin-top:6px">' + T('أحسن يوم') + ': ' + App.fmtShort(bestDay.date) + ' · ' + pct(bestDay.completion) + '</div>' : '') +
+      '</div>';
+
+    // weekly + monthly
+    var w8 = L.weekSeries(tasks, today, 8, ws);
+    var m6 = L.monthSeries(tasks, today, 6);
+    var weeklyCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('الاتجاه الأسبوعي') + '</div>' +
+      '<span class="card-sub">' + T('آخر ٨ أسابيع') + '</span></div>' +
+      (w8.some(function (w) { return w.planned; }) ? bars(w8.map(function (w) {
+        return { value: w.completion, hot: w.key === L.weekStartKey(today, ws) };
+      }), { w: 300, h: 74 }) : emptyCard('chart', T('لسه مفيش بيانات'), T('خطط أسبوعك الأول.'))) +
+      '</div>';
+    var monthlyCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('الاتجاه الشهري') + '</div>' +
+      '<span class="card-sub">' + T('آخر ٦ شهور') + '</span></div>' +
+      (m6.some(function (m) { return m.planned; }) ? bars(m6.map(function (m) {
+        return { value: m.completion, hot: m.key === L.monthKey(today) };
+      }), { w: 300, h: 74 }) : emptyCard('chart', T('لسه مفيش بيانات'), T('أول شهر كامل هيبان هنا.'))) +
+      '</div>';
+
+    // planned vs actual (7 days)
+    var pv = L.seriesDays(7, today).map(function (d) {
+      var p = L.planVsActual(tasks, [d]);
+      return { date: d, planned: p.plannedMin, actual: p.actualMin };
+    });
+    var maxMin = Math.max(1, Math.max.apply(null, pv.map(function (x) { return Math.max(x.planned, x.actual); })));
+    var pvRows = pv.map(function (x) {
+      return '<div class="pv-row">' +
+        '<div class="pv-label">' + App.dowShort(x.date) + ' <span class="tiny dim num">' + esc(String(Number(x.date.slice(8)))) + '</span></div>' +
+        '<div class="pv-bars">' +
+        '<div class="pv-bar planned"><i style="width:' + Math.round(100 * x.planned / maxMin) + '%"></i></div>' +
+        '<div class="pv-bar actual"><i style="width:' + Math.round(100 * x.actual / maxMin) + '%"></i></div>' +
+        '</div>' +
+        '<div class="pv-num tiny num">' + (x.planned ? hours(x.planned) : '—') + '</div>' +
+        '</div>';
+    }).join('');
+    var pvCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('المخطط مقابل الفعلي') + '</div>' +
+      '<span class="card-sub">' + T('آخر ٧ أيام') + '</span></div>' +
+      (last7.plannedCount ? pvRows : emptyCard('clock', T('لسه مفيش ساعات مسجلة'), T('حدد مدة للمهام عشان تقارن.'))) +
+      '<div class="divider"></div>' +
+      '<div class="row" style="gap:14px;flex-wrap:wrap">' +
+      '<div><div class="kpi-label">' + T('مخطط') + '</div><div class="strong num">' + (last7.plannedMin ? hours(last7.plannedMin) : '—') + '</div></div>' +
+      '<div><div class="kpi-label">' + T('فعلي') + '</div><div class="strong num">' + (last7.actualMin ? hours(last7.actualMin) : '—') + '</div></div>' +
+      '</div></div>';
+
+    // discipline history
+    var ds = L.disciplineSeries(tasks, today, 30, { weekStart: ws, habits: db.habits || [], reviews: db.reviews || {} });
+    var dsCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('تاريخ سكور الالتزام') + '</div>' +
+      '<span class="card-sub">' + T('آخر ٣٠ يوم') + '</span></div>' +
+      (scores.length ? bars(ds.map(function (d) {
+        return { value: d.active ? d.score : 0, hot: d.date === today };
+      }), { w: 300, h: 78 }) : emptyCard('chart', T('لسه مفيش سكور'), T('السكور بيبدأ يظهر لما يكون فيه مهام أو عادات.'))) +
+      '</div>';
+
+    // weekday
+    var wd = L.weekdayStats(tasks, today, 56);
+    var wdActive = wd.filter(function (w) { return w.total > 0; });
+    var wdCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('أكتر أيام إنتاجية') + '</div>' +
+      '<span class="card-sub">' + T('آخر ٨ أسابيع') + '</span></div>' +
+      (wdActive.length ? wd.slice().sort(function (a, b) { return b.pct - a.pct; }).map(function (w) {
+        return '<div class="wd-row"><div class="wd-name">' + esc(dowName(w.dow)) + '</div>' +
+          '<div class="bar" style="flex:1"><i style="width:' + w.pct + '%"></i></div>' +
+          '<div class="tiny num" style="min-width:52px;text-align:end">' + num(w.done) + '/' + num(w.total) + '</div></div>';
+      }).join('') : emptyCard('calendar', T('لسه مفيش بيانات'), T('محتاج أسبوعين بيانات على الأقل.'))) +
+      '</div>';
+
+    // deferral
+    var defs = L.deferRank(tasks, today, 5);
+    var defCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('المهام اللي بتتأجل أكتر') + '</div></div>' +
+      (defs.length ? defs.map(function (x) {
+        return '<div class="def-row"><div style="min-width:0"><div class="def-title">' + esc(x.task.title) + '</div>' +
+          '<div class="tiny dim">' +
+          (x.moved ? T('اتأجلت') + ' ' + num(x.moved) + ' ' + T('مرة') : '') +
+          (x.moved && x.lateDays ? ' · ' : '') +
+          (x.lateDays ? T('متأخرة') + ' ' + num(x.lateDays) + ' ' + T('يوم') : '') +
+          '</div></div>' +
+          '<button class="btn sm ghost" data-act="ins-open-task" data-id="' + x.task.id + '">' + T('افتح') + '</button></div>';
+      }).join('') : emptyCard('check', T('مفيش مهام بتتأجل'), T('كل مهامك ماشية في وقتها.'))) +
+      '</div>';
+
+    // suggestions
+    var sug = L.suggestions(db, today, { weekStart: ws });
+    var sugCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('اقتراحات من بياناتك') + '</div>' +
+      '<span class="card-sub">' + T('مبنية على أرقامك') + '</span></div>' +
+      (sug.length ? sug.map(function (s) {
+        var cls = s.kind === 'warn' ? 'warn' : (s.kind === 'good' ? 'ok' : 'gold');
+        return '<div class="sug-row"><span class="dot ' + cls + '"></span><div class="small">' + esc(txt(s.text)) + '</div></div>';
+      }).join('') : emptyCard('sparkle', T('لسه مفيش اقتراحات'), T('كمّل بيانات أسبوع وهتلاقي ملاحظات هنا.'))) +
+      '</div>';
+
+    // habits consistency
+    var habs = (db.habits || []).filter(function (h) { return h && !h.archived; });
+    var habCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('انتظام العادات') + '</div>' +
+      '<span class="card-sub">' + T('آخر ٤ فترات') + '</span></div>' +
+      (habs.length ? habs.map(function (h) {
+        var c = L.habitConsistency(h, today, ws, 4);
+        return '<div class="wd-row"><div class="wd-name">' + esc(h.title) + '</div>' +
+          '<div class="bar" style="flex:1"><i style="width:' + c + '%"></i></div>' +
+          '<div class="tiny num" style="min-width:44px;text-align:end">' + c + '%</div></div>';
+      }).join('') : emptyCard('flame', T('لسه مفيش عادات'), T('ضيف عادة من صفحة العادات.'))) +
+      '</div>';
+
+    return '<div class="page-head"><div><h1>' + T('التحليلات') + '</h1>' +
+      '<div class="page-sub">' + T('كل رقم هنا محسوب من بياناتك') + '</div></div></div>' +
+      kpis +
+      '<div class="grid g-2" style="margin-top:14px">' + dailyCard + weeklyCard + '</div>' +
+      '<div class="grid g-2" style="margin-top:14px">' + monthlyCard + dsCard + '</div>' +
+      '<div class="grid g-2" style="margin-top:14px">' + pvCard + wdCard + '</div>' +
+      '<div class="grid g-2" style="margin-top:14px">' + defCard + habCard + '</div>' +
+      '<div style="margin-top:14px">' + sugCard + '</div>';
+  };
+
+  /* ============================================================
+     GROWTH CENTRE
+     ============================================================ */
+  var MESSAGES = [
+    { ar: 'الشغل الصغير المتكرر بيغلب الشغل الكبير المتقطع.', en: 'Small repeated work beats big interrupted work.' },
+    { ar: 'اللي بتقيسه هو اللي بيتحسن. سجّل، وشوف.', en: 'What you measure improves. Log it, then look.' },
+    { ar: 'ابدأ بأصعب مهمة قبل ما الدنيا تفتح أبوابها.', en: 'Start with the hardest task before the world opens its doors.' },
+    { ar: 'الخطة اللي مش مكتوبة، بتتنسى.', en: 'A plan you did not write down gets forgotten.' },
+    { ar: 'الوقت اللي بتحميه هو الوقت اللي بتنتج فيه.', en: 'The time you protect is the time you produce in.' },
+    { ar: 'مفيش يوم بيروح، حتى اليوم اللي مش عاجبك.', en: 'No day is wasted, not even the one you dislike.' },
+    { ar: 'قلل الاختيارات، تزيد الطاقة.', en: 'Fewer choices, more energy.' },
+    { ar: 'الالتزام مش حماس، الالتزام نظام.', en: 'Commitment is not motivation, it is a system.' },
+    { ar: 'راجع أسبوعك، متسيبش الذاكرة تحكم.', en: 'Review your week; do not let memory judge it.' },
+    { ar: 'الراحة جزء من الخطة مش استثناء منها.', en: 'Rest is part of the plan, not an exception to it.' },
+    { ar: 'كل مرة بتأجل، بتخبر نفسك إنك مش جاد. اعكسها.', en: 'Every delay tells you that you are not serious. Reverse it.' },
+    { ar: 'اللي بيبان صغير النهاردة، هو الفرق بعد سنة.', en: 'What looks small today is the difference in a year.' }
+  ];
+
+  function dailyMessage(today) {
+    var n = L.diffDays('2026-01-01', today);
+    return MESSAGES[((n % MESSAGES.length) + MESSAGES.length) % MESSAGES.length];
+  }
+
+  function listCard(title, sub, items, addId, addAct, delAct, ph, emptyTitle, emptySub) {
+    return '<div class="card"><div class="card-head"><div class="card-title">' + esc(title) + '</div>' +
+      '<span class="card-sub">' + num(items.length) + '</span></div>' +
+      '<div class="row" style="gap:8px;margin-bottom:10px">' +
+      '<input class="input" id="' + addId + '" placeholder="' + esc(ph) + '" maxlength="140" style="flex:1">' +
+      '<button class="btn primary" data-act="' + addAct + '">' + ico('plus', 15) + '</button></div>' +
+      (items.length ? items.map(function (w) {
+        return '<div class="win-row"><div style="min-width:0"><div class="small">' + esc(w.text) + '</div>' +
+          '<div class="tiny dim">' + App.fmtShort(w.date) + '</div></div>' +
+          '<button class="icon-btn danger" data-act="' + delAct + '" data-id="' + w.id + '">' + ico('trash', 14) + '</button></div>';
+      }).join('') : emptyCard('sparkle', emptyTitle, emptySub)) +
+      '</div>';
+  }
+
+  App.views.growth = function () {
+    var db = state().db, today = L.todayKey(), ws = db.profile.weekStart;
+    db.wins = db.wins || []; db.lessons = db.lessons || []; db.reflect = db.reflect || {};
+    var msg = dailyMessage(today);
+    var reflect = db.reflect[today] || {};
+    var wkKey = L.weekStartKey(today, ws);
+    var wk = db.weeks[wkKey] || {};
+    var growth = wk.growth || {};
+    var mk = L.monthKey(today);
+    var mo = (db.months[mk] || {}).report || {};
+
+    var wins = db.wins.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 12);
+    var lessons = db.lessons.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 12);
+
+    var msgCard = '<div class="card msg-card"><div class="tiny dim">' + App.fmtDate(today) + '</div>' +
+      '<div class="msg-text">' + esc(lang() === 'en' ? msg.en : msg.ar) + '</div></div>';
+
+    var reflectCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('تأمل النهاردة') + '</div>' +
+      '<span class="card-sub" id="reflect-flag" style="opacity:.35;transition:opacity .3s">✓</span></div>' +
+      '<div class="field" style="margin-bottom:10px"><label>' + T('إيه أحسن حاجة عملتها النهاردة؟') + '</label>' +
+      '<textarea class="input" rows="2" data-live="reflect.' + today + '.q1" data-live-flag="reflect-flag" placeholder="' + esc(T('اكتب سطر')) + '">' + esc(reflect.q1 || '') + '</textarea></div>' +
+      '<div class="field" style="margin-bottom:10px"><label>' + T('إيه اللي كان ممكن يكون أحسن؟') + '</label>' +
+      '<textarea class="input" rows="2" data-live="reflect.' + today + '.q2" data-live-flag="reflect-flag" placeholder="' + esc(T('اكتب سطر')) + '">' + esc(reflect.q2 || '') + '</textarea></div>' +
+      '<div class="field"><label>' + T('هتعمل إيه مختلف بكرة؟') + '</label>' +
+      '<textarea class="input" rows="2" data-live="reflect.' + today + '.q3" data-live-flag="reflect-flag" placeholder="' + esc(T('اكتب سطر')) + '">' + esc(reflect.q3 || '') + '</textarea></div>' +
+      '<div class="tiny dim" style="margin-top:8px">' + T('بيتحفظ لوحده وانت بتكتب.') + '</div></div>';
+
+    var ratingRow = '<div class="seg" style="flex-wrap:wrap">' +
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) {
+        return '<button data-act="week-rating" data-val="' + n + '" class="' + (String(growth.rating) === String(n) ? 'is-on' : '') + '">' + num(n) + '</button>';
+      }).join('') + '</div>';
+
+    var weekCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('التقييم الأسبوعي') + '</div>' +
+      '<span class="card-sub">' + T('أسبوع') + ' ' + App.fmtShort(wkKey) + '</span></div>' +
+      '<div class="tiny dim" style="margin-bottom:6px">' + T('قيّم أسبوعك من ١٠') + '</div>' + ratingRow +
+      '<div class="field" style="margin-top:12px;margin-bottom:10px"><label>' + T('إيه اللي مشي كويس؟') + '</label>' +
+      '<textarea class="input" rows="2" data-live="weeks.' + wkKey + '.growth.good">' + esc(growth.good || '') + '</textarea></div>' +
+      '<div class="field"><label>' + T('إيه اللي هتحسنه الأسبوع الجاي؟') + '</label>' +
+      '<textarea class="input" rows="2" data-live="weeks.' + wkKey + '.growth.improve">' + esc(growth.improve || '') + '</textarea></div></div>';
+
+    var monthCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('المراجعة الشهرية') + '</div>' +
+      '<span class="card-sub">' + App.fmtMonth(mk) + '</span></div>' +
+      '<div class="field" style="margin-bottom:10px"><label>' + T('أهم إنجاز في الشهر') + '</label>' +
+      '<textarea class="input" rows="2" data-live="months.' + mk + '.report.wins">' + esc(mo.wins || '') + '</textarea></div>' +
+      '<div class="field" style="margin-bottom:10px"><label>' + T('أهم درس') + '</label>' +
+      '<textarea class="input" rows="2" data-live="months.' + mk + '.report.lessons">' + esc(mo.lessons || '') + '</textarea></div>' +
+      '<div class="field"><label>' + T('تركيز الشهر الجاي') + '</label>' +
+      '<textarea class="input" rows="2" data-live="months.' + mk + '.report.focus">' + esc(mo.focus || '') + '</textarea></div>' +
+      '<div class="divider"></div>' +
+      '<button class="btn" data-act="go" data-to="/report">' + ico('chart', 15) + T('افتح التقرير الشهري') + '</button></div>';
+
+    return '<div class="page-head"><div><h1>' + T('مركز النمو') + '</h1>' +
+      '<div class="page-sub">' + T('سجل صغير كل يوم، ومراجعة كل أسبوع وشهر') + '</div></div></div>' +
+      '<div class="grid g-2">' +
+      '<div class="stack">' + msgCard + reflectCard + '</div>' +
+      '<div class="stack">' +
+      listCard(T('دفتر الإنجازات'), '', wins, 'win-input', 'win-add', 'win-del', T('اكتب إنجاز'), T('لسه مفيش إنجازات مسجلة'), T('أول إنجاز تكتبه هيبان هنا.')) +
+      listCard(T('دروس مستفادة'), '', lessons, 'lesson-input', 'lesson-add', 'lesson-del', T('اكتب درس'), T('لسه مفيش دروس'), T('الدرس اللي مش مكتوب بيتكرر.')) +
+      '</div></div>' +
+      '<div class="grid g-2" style="margin-top:14px">' + weekCard + monthCard + '</div>';
+  };
+
+  /* ============================================================
+     MONTHLY REPORT
+     ============================================================ */
+  App.views.report = function () {
+    var db = state().db, today = L.todayKey(), ws = db.profile.weekStart;
+    var mk = state().ui.reportMonth || L.monthKey(today);
+    var r = L.monthReport(db, mk, today, { weekStart: ws });
+    var isCurrent = mk === L.monthKey(today);
+    var canNext = !isCurrent && mk < L.monthKey(today);
+
+    var head = '<div class="page-head"><div><h1>' + T('التقرير الشهري') + '</h1>' +
+      '<div class="page-sub">' + App.fmtMonth(mk) + '</div></div>' +
+      '<div class="row" style="gap:6px">' +
+      '<button class="icon-btn" data-act="report-month" data-dir="-1" title="' + esc(T('الشهر السابق')) + '">' + ico('right', 16) + '</button>' +
+      '<button class="icon-btn" data-act="report-month" data-dir="1" title="' + esc(T('الشهر التالي')) + '"' + (canNext ? '' : ' disabled') + '>' + ico('left', 16) + '</button>' +
+      '</div></div>';
+
+    if (!r.planned && !r.wins.length && !r.lessons.length && !r.reviewDays) {
+      return head + emptyCard('chart', T('الشهر ده لسه فاضي'), T('أول ما تسجل مهام أو مراجعات، التقرير هيتكوّن لوحده.'));
+    }
+
+    var kpis = '<div class="grid g-2 kpi-grid">' +
+      kpi(T('مهام مخططة'), num(r.planned), num(r.activeDays) + ' ' + T('يوم فيه مهام'), false) +
+      kpi(T('خلصت'), num(r.done), pct(r.completion) + ' ' + T('إنجاز'), true) +
+      kpi(T('متوسط سكور الالتزام'), r.avgScore == null ? '—' : num(r.avgScore), T('على أيام الشهر'), false) +
+      kpi(T('أيام مراجعة'), num(r.reviewDays), T('مراجعة يومية'), false) +
+      '</div>';
+
+    var timeCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('الوقت') + '</div></div>' +
+      '<div class="row" style="gap:18px;flex-wrap:wrap">' +
+      '<div><div class="kpi-label">' + T('مخطط') + '</div><div class="strong num">' + (r.plannedMin ? hours(r.plannedMin) : '—') + '</div></div>' +
+      '<div><div class="kpi-label">' + T('فعلي') + '</div><div class="strong num">' + (r.actualMin ? hours(r.actualMin) : '—') + '</div></div>' +
+      '<div><div class="kpi-label">' + T('أفضل أسبوع') + '</div><div class="strong num">' + (r.bestWeek ? pct(r.bestWeek.completion) : '—') + '</div>' +
+      (r.bestWeek ? '<div class="tiny dim">' + App.fmtShort(r.bestWeek.key) + '</div>' : '') + '</div>' +
+      '</div></div>';
+
+    var habsCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('العادات') + '</div></div>' +
+      (r.habits.length ? r.habits.map(function (h) {
+        return '<div class="wd-row"><div class="wd-name">' + esc(h.title) + '</div>' +
+          '<div class="bar" style="flex:1"><i style="width:' + h.consistency + '%"></i></div>' +
+          '<div class="tiny num" style="min-width:44px;text-align:end">' + h.consistency + '%</div></div>';
+      }).join('') : '<div class="dim small">' + T('مفيش عادات مسجلة.') + '</div>') +
+      '</div>';
+
+    var goalsCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('الأهداف') + '</div></div>' +
+      (r.goals.length ? r.goals.map(function (g) {
+        return '<div class="wd-row"><div class="wd-name">' + esc(g.title) + '</div>' +
+          '<div class="bar" style="flex:1"><i style="width:' + g.progress + '%"></i></div>' +
+          '<div class="tiny num" style="min-width:44px;text-align:end">' + g.progress + '%</div></div>';
+      }).join('') : '<div class="dim small">' + T('مفيش أهداف مسجلة.') + '</div>') +
+      '</div>';
+
+    var winsCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('إنجازات الشهر') + '</div>' +
+      '<span class="card-sub">' + num(r.wins.length) + '</span></div>' +
+      (r.wins.length ? r.wins.map(function (w) {
+        return '<div class="win-row"><div><div class="small">' + esc(w.text) + '</div><div class="tiny dim">' + App.fmtShort(w.date) + '</div></div></div>';
+      }).join('') : '<div class="dim small">' + T('مفيش إنجازات مكتوبة الشهر ده.') + '</div>') +
+      '</div>';
+
+    var lessonsCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('دروس الشهر') + '</div>' +
+      '<span class="card-sub">' + num(r.lessons.length) + '</span></div>' +
+      (r.lessons.length ? r.lessons.map(function (w) {
+        return '<div class="win-row"><div><div class="small">' + esc(w.text) + '</div><div class="tiny dim">' + App.fmtShort(w.date) + '</div></div></div>';
+      }).join('') : '<div class="dim small">' + T('مفيش دروس مكتوبة الشهر ده.') + '</div>') +
+      '</div>';
+
+    var notes = r.saved || {};
+    var notesCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('ملاحظات الشهر') + '</div></div>' +
+      '<div class="field" style="margin-bottom:10px"><label>' + T('أهم إنجاز في الشهر') + '</label>' +
+      '<textarea class="input" rows="2" data-live="months.' + mk + '.report.wins">' + esc(notes.wins || '') + '</textarea></div>' +
+      '<div class="field" style="margin-bottom:10px"><label>' + T('أهم درس') + '</label>' +
+      '<textarea class="input" rows="2" data-live="months.' + mk + '.report.lessons">' + esc(notes.lessons || '') + '</textarea></div>' +
+      '<div class="field"><label>' + T('تركيز الشهر الجاي') + '</label>' +
+      '<textarea class="input" rows="2" data-live="months.' + mk + '.report.focus">' + esc(notes.focus || '') + '</textarea></div>' +
+      '<div class="divider"></div>' +
+      '<button class="btn primary" data-act="report-export" data-mk="' + mk + '">' + ico('download', 15) + T('تصدير التقرير') + '</button>' +
+      '</div>';
+
+    return head + kpis +
+      '<div class="grid g-2" style="margin-top:14px">' + timeCard + notesCard + '</div>' +
+      '<div class="grid g-2" style="margin-top:14px">' + habsCard + goalsCard + '</div>' +
+      '<div class="grid g-2" style="margin-top:14px">' + winsCard + lessonsCard + '</div>';
+  };
+
+  /* ============================================================
+     ACTIONS
+     ============================================================ */
+  function rerender() { App.render(); }
+
+  App.actions['win-add'] = function () {
+    var el = document.getElementById('win-input');
+    var v = el ? String(el.value || '').trim() : '';
+    if (!v) return;
+    var db = state().db;
+    db.wins = db.wins || [];
+    db.wins.push({ id: L.uid('w'), date: L.todayKey(), text: v });
+    App.save({ silent: true });
+    rerender();
+    App.toast(T('اتسجل في دفتر الإنجازات'));
+  };
+  App.actions['win-del'] = function (el) {
+    var db = state().db, id = el.dataset.id;
+    db.wins = (db.wins || []).filter(function (w) { return w.id !== id; });
+    App.save({ silent: true });
+    rerender();
+  };
+  App.actions['lesson-add'] = function () {
+    var el = document.getElementById('lesson-input');
+    var v = el ? String(el.value || '').trim() : '';
+    if (!v) return;
+    var db = state().db;
+    db.lessons = db.lessons || [];
+    db.lessons.push({ id: L.uid('l'), date: L.todayKey(), text: v });
+    App.save({ silent: true });
+    rerender();
+    App.toast(T('اتسجل الدرس'));
+  };
+  App.actions['lesson-del'] = function (el) {
+    var db = state().db, id = el.dataset.id;
+    db.lessons = (db.lessons || []).filter(function (l) { return l.id !== id; });
+    App.save({ silent: true });
+    rerender();
+  };
+  App.actions['week-rating'] = function (el) {
+    var db = state().db, ws = db.profile.weekStart;
+    var k = L.weekStartKey(L.todayKey(), ws);
+    db.weeks[k] = db.weeks[k] || {};
+    db.weeks[k].growth = db.weeks[k].growth || {};
+    db.weeks[k].growth.rating = Number(el.dataset.val) || null;
+    App.save({ silent: true });
+    rerender();
+  };
+  App.actions['report-month'] = function (el) {
+    var ui = state().ui;
+    var cur = ui.reportMonth || L.monthKey(L.todayKey());
+    var next = L.addMonths(cur, Number(el.dataset.dir) || -1);
+    if (next > L.monthKey(L.todayKey())) return;
+    ui.reportMonth = next;
+    rerender();
+  };
+  App.actions['ins-open-task'] = function (el) {
+    var id = el.dataset.id;
+    if (App.openTaskEditor) App.openTaskEditor(id);
+    else { App.go('/tasks'); }
+  };
+  App.actions['report-export'] = function (el) {
+    var db = state().db, mk = el.dataset.mk || L.monthKey(L.todayKey());
+    var r = L.monthReport(db, mk, L.todayKey(), { weekStart: db.profile.weekStart });
+    var lines = [];
+    lines.push('MY LIFE OS — ' + T('التقرير الشهري') + ' ' + App.fmtMonth(mk));
+    lines.push('');
+    lines.push(T('مهام مخططة') + ': ' + r.planned);
+    lines.push(T('خلصت') + ': ' + r.done + ' (' + r.completion + '%)');
+    lines.push(T('مخطط') + ': ' + L.fmtDuration(r.plannedMin) + ' · ' + T('فعلي') + ': ' + L.fmtDuration(r.actualMin));
+    lines.push(T('متوسط سكور الالتزام') + ': ' + (r.avgScore == null ? '—' : r.avgScore));
+    lines.push(T('أيام مراجعة') + ': ' + r.reviewDays);
+    if (r.bestWeek) lines.push(T('أفضل أسبوع') + ': ' + r.bestWeek.key + ' (' + r.bestWeek.completion + '%)');
+    lines.push('');
+    lines.push(T('العادات') + ':');
+    r.habits.forEach(function (h) { lines.push('- ' + h.title + ': ' + h.consistency + '%'); });
+    lines.push('');
+    lines.push(T('الأهداف') + ':');
+    r.goals.forEach(function (g) { lines.push('- ' + g.title + ': ' + g.progress + '%'); });
+    lines.push('');
+    lines.push(T('إنجازات الشهر') + ':');
+    r.wins.forEach(function (w) { lines.push('- ' + w.date + ' — ' + w.text); });
+    lines.push('');
+    lines.push(T('دروس الشهر') + ':');
+    r.lessons.forEach(function (l) { lines.push('- ' + l.date + ' — ' + l.text); });
+    var saved = ((db.months || {})[mk] || {}).report || {};
+    ['wins', 'lessons', 'focus'].forEach(function (k) {
+      if (saved[k]) { lines.push(''); lines.push(k === 'focus' ? T('تركيز الشهر الجاي') + ':' : (k === 'wins' ? T('أهم إنجاز في الشهر') + ':' : T('أهم درس') + ':')); lines.push(saved[k]); }
+    });
+    var blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'life-os-report-' + mk + '.txt';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    App.toast(T('التقرير اتصدّر'));
+  };
+})();

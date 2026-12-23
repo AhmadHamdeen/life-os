@@ -283,6 +283,7 @@
     if (original && original.id) {
       var t = App.getTask(original.id);
       if (t) {
+        if (data.date && t.date && data.date > t.date) t.deferCount = (Number(t.deferCount) || 0) + 1;
         Object.assign(t, data);
         if (data.status === 'done' && !t.completedAt) t.completedAt = App.isoNow();
         if (data.status !== 'done') t.completedAt = null;

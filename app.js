@@ -8,8 +8,8 @@
   var L = window.LOS;
   var App = window.App = {};
   var KEY = 'lifeos.v1';
-  var SCHEMA = 2;                 // bump when the data shape changes
-  var APP_VERSION = '2.0.0';      // shown in Settings, must match sw.js VERSION
+  var SCHEMA = 3;                 // bump when the data shape changes
+  var APP_VERSION = '2.3.0';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -273,6 +273,100 @@
     "بيتحفظ على الجهاز": "Saved on this device",
     "«تلقائي» بيمشي على إعداد الآيفون. الاختيار اليدوي بيتحفظ ويفضل زي ما هو.": "Auto follows your iPhone setting. A manual choice is saved and stays.",
     "المظهر بيتحفظ على الجهاز ده ويفضل زي ما اختار.": "The appearance is saved on this device and stays as chosen.",
+    "التحليلات": "Analytics",
+    "مركز النمو": "Growth centre",
+    "التقرير الشهري": "Monthly report",
+    "المزيد": "More",
+    "كل الأقسام": "All sections",
+    "كل رقم هنا محسوب من بياناتك": "Every number here comes from your data",
+    "إنجاز آخر ٣٠ يوم": "30-day completion",
+    "الالتزام بالجدول": "Schedule adherence",
+    "متوسط سكور الالتزام": "Average discipline score",
+    "سلسلة الالتزام": "Discipline streak",
+    "الاتجاه اليومي": "Daily trend",
+    "آخر ١٤ يوم": "Last 14 days",
+    "أحسن يوم": "Best day",
+    "الاتجاه الأسبوعي": "Weekly trend",
+    "آخر ٨ أسابيع": "Last 8 weeks",
+    "الاتجاه الشهري": "Monthly trend",
+    "آخر ٦ شهور": "Last 6 months",
+    "المخطط مقابل الفعلي": "Planned vs actual",
+    "آخر ٧ أيام": "Last 7 days",
+    "لسه مفيش ساعات مسجلة": "No logged hours yet",
+    "حدد مدة للمهام عشان تقارن.": "Set task durations to compare.",
+    "مخطط": "Planned",
+    "فعلي": "Actual",
+    "تاريخ سكور الالتزام": "Discipline history",
+    "آخر ٣٠ يوم": "Last 30 days",
+    "لسه مفيش سكور": "No score yet",
+    "السكور بيبدأ يظهر لما يكون فيه مهام أو عادات.": "The score appears once you have tasks or habits.",
+    "أكتر أيام إنتاجية": "Most productive days",
+    "المهام اللي بتتأجل أكتر": "Tasks that slip most",
+    "اتأجلت": "Moved",
+    "مرة": "times",
+    "متأخرة": "overdue by",
+    "يوم": "days",
+    "افتح": "Open",
+    "مفيش مهام بتتأجل": "Nothing is slipping",
+    "كل مهامك ماشية في وقتها.": "All your tasks are on time.",
+    "اقتراحات من بياناتك": "Suggestions from your data",
+    "مبنية على أرقامك": "Built from your numbers",
+    "لسه مفيش اقتراحات": "No suggestions yet",
+    "كمّل بيانات أسبوع وهتلاقي ملاحظات هنا.": "A week of data and notes will show up here.",
+    "انتظام العادات": "Habit consistency",
+    "آخر ٤ فترات": "Last 4 periods",
+    "لسه مفيش عادات": "No habits yet",
+    "ضيف عادة من صفحة العادات.": "Add a habit from the habits page.",
+    "سجل صغير كل يوم، ومراجعة كل أسبوع وشهر": "A small daily log, a weekly and monthly review",
+    "تأمل النهاردة": "Today's reflection",
+    "إيه أحسن حاجة عملتها النهاردة؟": "What was the best thing you did today?",
+    "إيه اللي كان ممكن يكون أحسن؟": "What could have gone better?",
+    "هتعمل إيه مختلف بكرة؟": "What will you do differently tomorrow?",
+    "اكتب سطر": "Write a line",
+    "بيتحفظ لوحده وانت بتكتب.": "Saves by itself as you type.",
+    "التقييم الأسبوعي": "Weekly review",
+    "قيّم أسبوعك من ١٠": "Rate your week out of 10",
+    "إيه اللي مشي كويس؟": "What went well?",
+    "إيه اللي هتحسنه الأسبوع الجاي؟": "What will you improve next week?",
+    "المراجعة الشهرية": "Monthly review",
+    "أهم إنجاز في الشهر": "Biggest win this month",
+    "أهم درس": "Biggest lesson",
+    "تركيز الشهر الجاي": "Next month's focus",
+    "افتح التقرير الشهري": "Open the monthly report",
+    "دفتر الإنجازات": "Wins notebook",
+    "اكتب إنجاز": "Write a win",
+    "لسه مفيش إنجازات مسجلة": "No wins logged yet",
+    "أول إنجاز تكتبه هيبان هنا.": "Your first win shows up here.",
+    "دروس مستفادة": "Lessons learned",
+    "اكتب درس": "Write a lesson",
+    "لسه مفيش دروس": "No lessons yet",
+    "الدرس اللي مش مكتوب بيتكرر.": "A lesson you do not write down repeats.",
+    "اتسجل في دفتر الإنجازات": "Added to your wins",
+    "اتسجل الدرس": "Lesson saved",
+    "مهام مخططة": "Planned tasks",
+    "خلصت": "Completed",
+    "أيام مراجعة": "Review days",
+    "مراجعة يومية": "daily review",
+    "الوقت": "Time",
+    "أفضل أسبوع": "Best week",
+    "إنجازات الشهر": "Wins this month",
+    "دروس الشهر": "Lessons this month",
+    "ملاحظات الشهر": "Month notes",
+    "مفيش إنجازات مكتوبة الشهر ده.": "No wins written this month.",
+    "مفيش دروس مكتوبة الشهر ده.": "No lessons written this month.",
+    "مفيش عادات مسجلة.": "No habits recorded.",
+    "مفيش أهداف مسجلة.": "No goals recorded.",
+    "تصدير التقرير": "Export report",
+    "التقرير اتصدّر": "Report exported",
+    "الشهر السابق": "Previous month",
+    "الشهر التالي": "Next month",
+    "الشهر ده لسه فاضي": "This month is still empty",
+    "أول ما تسجل مهام أو مراجعات، التقرير هيتكوّن لوحده.": "Once you log tasks or reviews, the report builds itself.",
+    "على أيام الشهر": "across the month",
+    "يوم فيه مهام": "days with tasks",
+    "إنجاز": "completion",
+    "سجل تقدمك": "your progress log",
+    "الساعات المخططة مقابل الفعلية": "Planned vs actual hours",
   };
 
   var lang = 'ar';
@@ -345,7 +439,9 @@
     flame: '<path d="M12 3c3 4 5 5.5 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-5 .5 1 1.5 1.5 1.5 1.5S12 6 12 3z"/>',
     shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
     sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
-    moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>'
+    moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+    doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>'
   };
   function ico(name, size) {
     var s = size || 18;
@@ -375,6 +471,7 @@
       },
       settings: { dayStart: '08:00', dayEnd: '22:00', reminders: { plan: '08:00', review: '21:30', enabled: false } },
       tasks: [], weeks: {}, months: {}, reviews: {}, habits: [], goals: [],
+      wins: [], lessons: [], reflect: {},
       meta: { lastOpen: isoNow(), created: isoNow(), today: today }
     };
   }
@@ -396,6 +493,10 @@
     d.reviews = d.reviews || {};
     d.habits = Array.isArray(d.habits) ? d.habits : [];
     d.goals = Array.isArray(d.goals) ? d.goals : [];
+    d.wins = Array.isArray(d.wins) ? d.wins : [];
+    d.lessons = Array.isArray(d.lessons) ? d.lessons : [];
+    d.reflect = (d.reflect && typeof d.reflect === 'object') ? d.reflect : {};
+    d.tasks.forEach(function (t) { t.deferCount = Number(t.deferCount) || 0; });
     d.habits.forEach(function (h) { h.log = h.log || {}; h.cadence = h.cadence || 'daily'; h.target = Math.max(1, Number(h.target) || 1); });
     d.goals.forEach(function (g) { g.milestones = Array.isArray(g.milestones) ? g.milestones : []; g.category = g.category || 'career'; });
     d.meta = d.meta || {};
@@ -537,7 +638,7 @@
   } catch (e) {}
 
   /* ---------------- router ---------------- */
-  var ROUTES = ['dashboard', 'tasks', 'day', 'week', 'month', 'review', 'settings', 'habits', 'goals'];
+  var ROUTES = ['dashboard', 'tasks', 'day', 'week', 'month', 'review', 'settings', 'habits', 'goals', 'insights', 'growth', 'report'];
 
   function parseHash() {
     var raw = (location.hash || '').replace(/^#\/?/, '');
@@ -579,6 +680,9 @@
     { id: 'month', label: 'الخطة الشهرية', icon: 'target' },
     { id: 'habits', label: 'العادات', icon: 'flame' },
     { id: 'goals', label: 'أهداف الحياة', icon: 'shield' },
+    { id: 'insights', label: 'التحليلات', icon: 'chart' },
+    { id: 'growth', label: 'مركز النمو', icon: 'sparkle' },
+    { id: 'report', label: 'التقرير الشهري', icon: 'doc' },
     { id: 'review', label: 'المراجعة', icon: 'sparkle' },
     { id: 'settings', label: 'الإعدادات', icon: 'settings' }
   ];
@@ -586,13 +690,14 @@
     { id: 'dashboard', label: 'الرئيسية', icon: 'home' },
     { id: 'tasks', label: 'المهام', icon: 'tasks' },
     { id: 'habits', label: 'العادات', icon: 'flame' },
-    { id: 'goals', label: 'الأهداف', icon: 'shield' },
-    { id: 'week', label: 'الأسبوع', icon: 'week' },
-    { id: 'settings', label: 'الإعدادات', icon: 'settings' }
+    { id: 'insights', label: 'التحليلات', icon: 'chart' },
+    { id: 'more', label: 'المزيد', icon: 'menu' }
   ];
 
+  var MORE_ROUTES = ['day', 'week', 'month', 'goals', 'growth', 'report', 'review', 'settings'];
   function isActive(id) {
     var r = state.route.name;
+    if (id === 'more') return MORE_ROUTES.indexOf(r) >= 0;
     if (id === 'day') return r === 'day';
     return r === id;
   }
@@ -1000,6 +1105,19 @@
   };
   App.actions['theme-set'] = function (el) {
     App.theme.set((el && el.dataset && el.dataset.val) || 'auto');
+  };
+  App.actions['go'] = function (el) {
+    var to = (el && el.dataset && el.dataset.to) || '/dashboard';
+    closeModal();
+    App.go(to);
+  };
+  App.actions['more-menu'] = function () {
+    var items = NAV.map(function (n) {
+      return '<button class="more-item" data-act="go" data-to="/' + n.id + '">' + ico(n.icon, 18) + '<span>' + T(n.label) + '</span></button>';
+    }).join('');
+    openModal('<div class="modal-head"><h3>' + T('كل الأقسام') + '</h3>' +
+      '<button type="button" class="icon-btn" data-act="close-modal">' + ico('x', 16) + '</button></div>' +
+      '<div class="more-grid">' + items + '</div>');
   };
   App.views = App.views || {};
 })();
