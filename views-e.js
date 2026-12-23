@@ -639,8 +639,22 @@
       (state().ui.asstBusy ? '<div class="divider"></div><div class="small dim">' + esc(T('بيفكر…')) + '</div>' : '') +
       (last ? '<div class="divider"></div><div class="small" style="line-height:1.9;white-space:pre-wrap">' + esc(last) + '</div>' : '') +
       '<div class="tiny dim" style="margin-top:8px">' + esc(state().ui.asstSrc === 'ai' ? T('الرد ده من المساعد الذكي.') : T('بيجاوب من بياناتك المحلية على الجهاز.')) + '</div>' +
+      aiErrBox() +
       '</div>';
   };
+
+
+  function aiErrBox() {
+    var e = state().ui.aiErr;
+    if (!e) return '';
+    var line = T('فشل الاتصال بالموديل') + ': HTTP ' + (e.status || '—') + ' · ' + (e.message || '—');
+    return '<div class="card" style="margin-top:10px;border-color:rgba(220,120,60,.5)">' +
+      '<div class="card-head"><div class="card-title">' + esc(T('تفاصيل الخطأ')) + '</div>' +
+      '<button class="btn sm ghost" data-act="ai-copy">' + esc(T('انسخ')) + '</button></div>' +
+      '<textarea class="input" id="ai-err-text" readonly rows="4" dir="ltr" style="font-size:11px">' +
+      esc(line + '\n' + T('الموديل') + ': ' + (e.model || '—') + '\nURL: ' + (e.url || '—')) + '</textarea>' +
+      '</div>';
+  }
 
   function runAsk(q) {
     state().ui.asstQ = q;
@@ -649,9 +663,10 @@
     if (App.ai.ready()) {
       ui.asstBusy = true; ui.asstLast = ''; App.render();
       App.ai.ask(q).then(function (txt) {
-        ui.asstBusy = false; ui.asstSrc = 'ai'; ui.asstLast = txt; App.render();
-      }).catch(function () {
+        ui.asstBusy = false; ui.asstSrc = 'ai'; ui.asstLast = txt; ui.aiErr = null; App.render();
+      }).catch(function (err) {
         ui.asstBusy = false; ui.asstSrc = 'local';
+        ui.aiErr = { status: err.status || 0, message: err.message || '', url: err.url || '', model: err.model || '' };
         ui.asstLast = asstAnswer(q) + '\n' + T('(الموديل مش متاح دلوقتي — جاوبت من بياناتك المحلية بس.)');
         App.render();
       });
@@ -663,6 +678,14 @@
     App.render();
   }
 
+  App.actions['ai-copy'] = function () {
+    var el = document.getElementById('ai-err-text');
+    if (!el) return;
+    el.removeAttribute('readonly'); el.select();
+    try { document.execCommand('copy'); } catch (e) { }
+    el.setAttribute('readonly', 'readonly');
+    App.toast(T('اتنسخ'));
+  };
   App.actions['asst-ask'] = function () {
     var el = document.getElementById('asst-q');
     runAsk(el ? el.value : '');

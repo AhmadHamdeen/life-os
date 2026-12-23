@@ -9,7 +9,7 @@
   var App = window.App = {};
   var KEY = 'lifeos.v1';
   var SCHEMA = 4;                 // bump when the data shape changes
-  var APP_VERSION = '2.8.0';      // shown in Settings, must match sw.js VERSION
+  var APP_VERSION = '2.8.1';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -1187,29 +1187,76 @@
         remindersSoon: App.reminders.upcoming(1).slice(0, 3).map(function (it) { return { title: it.task.title, at: it.task.reminder.at }; })
       };
     },
+    endpoint: function (model) {
+      return 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model || AI.cfg().model) + ':generateContent';
+    },
+    // the exact request the app sends (no key): shown in Settings so it can be checked
+    describe: function () {
+      var c = AI.cfg();
+      return {
+        method: 'POST',
+        url: AI.endpoint(c.model),
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': '<المفتاح>' },
+        body: { contents: [{ parts: [{ text: '<الملخص + سؤالك>' }] }] },
+        model: c.model
+      };
+    },
     ask: function (question) {
       var c = AI.cfg();
       var data = AI.summary();
       var prompt = 'أنت مدرب إنتاجية عملي بيقرا بيانات شخص عربي. ردك بالعربي المصري، قصير (٣-٥ جمل)، ' +
         'وبناء على الأرقام اللي تحت بس، من غير اختراع أرقام. لو البيانات مش كفاية قول كده.\n\n' +
         'بيانات المستخدم (JSON):\n' + JSON.stringify(data) + '\n\nسؤاله: ' + question;
-      var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(c.model) +
-        ':generateContent?key=' + encodeURIComponent(c.key);
+      var url = AI.endpoint(c.model);
+      var meta = { url: url, model: c.model, status: 0, message: '' };
+      if (!navigator.onLine) {
+        meta.message = 'الجهاز أوفلاين (navigator.onLine = false)';
+        return Promise.reject(Object.assign(new Error(meta.message), meta));
+      }
       return fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.6, maxOutputTokens: 400 }
-        })
+        mode: 'cors',
+        credentials: 'omit',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': c.key
+        },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
       }).then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json();
-      }).then(function (j) {
-        var cand = (j.candidates && j.candidates[0]) || null;
-        var txt = cand && cand.content && cand.content.parts && cand.content.parts[0] && cand.content.parts[0].text;
-        if (!txt) throw new Error('empty');
-        return String(txt).trim();
+        return res.text().then(function (raw) {
+          if (!res.ok) {
+            var msg = raw || ('HTTP ' + res.status);
+            try {
+              var j = JSON.parse(raw);
+              if (j && j.error && j.error.message) msg = j.error.message;
+            } catch (e) { }
+            var err = new Error(msg);
+            err.status = res.status; err.url = url; err.model = c.model; err.raw = raw;
+            throw err;
+          }
+          var parsed = null;
+          try { parsed = JSON.parse(raw); } catch (e) { }
+          if (!parsed) { var e2 = new Error('رد مش JSON'); e2.status = res.status; e2.url = url; e2.model = c.model; throw e2; }
+          var cand = (parsed.candidates && parsed.candidates[0]) || null;
+          var txt = cand && cand.content && cand.content.parts && cand.content.parts[0] && cand.content.parts[0].text;
+          if (!txt) {
+            var e3 = new Error('رد فاضي' + (parsed.promptFeedback ? ' · ' + JSON.stringify(parsed.promptFeedback).slice(0, 160) : ''));
+            e3.status = res.status; e3.url = url; e3.model = c.model;
+            throw e3;
+          }
+          return String(txt).trim();
+        });
+      }).catch(function (err) {
+        if (!err.status) {
+          err.status = 0;
+          err.message = err.message === 'Failed to fetch' || !err.message
+            ? 'المتصفح رفض الطلب قبل ما يوصل (شبكة أو CORS)'
+            : err.message;
+        }
+        err.url = err.url || url;
+        err.model = err.model || c.model;
+        throw err;
       });
     }
   };

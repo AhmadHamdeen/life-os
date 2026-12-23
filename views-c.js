@@ -168,6 +168,14 @@
       '<button class="btn sm" data-act="ai-save">' + T('حفظ المفتاح') + '</button>' +
       '<button class="btn sm ghost" data-act="ai-clear">' + T('مسح المفتاح') + '</button>' +
       '</div>' +
+      '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">' +
+      '<button class="btn sm ghost" data-act="ai-test">' + T('اختبر الاتصال') + '</button>' +
+      '</div>' +
+      '<div class="divider"></div>' +
+      '<div class="tiny dim" dir="ltr" style="text-align:start;word-break:break-all">' + esc('POST ' + App.ai.endpoint(ai.model)) + '</div>' +
+      '<div class="tiny dim" dir="ltr" style="text-align:start;margin-top:4px">' + esc('x-goog-api-key: <المفتاح> · Content-Type: application/json') + '</div>' +
+      '<div id="ai-test-out" class="small" style="margin-top:8px;white-space:pre-wrap">' +
+      esc(state.ui.aiTest || '') + '</div>' +
       '<div class="tiny dim" style="margin-top:8px">' + esc(T('اللي بيتبعت مع السؤال: عدد مهام النهاردة والمكتمل والمتأخر، نسبة الأسبوع، سكور الالتزام، انتظام العادات، عناوين أهم ٣ مهام، والمهام اللي بتتأجل — من غير ملاحظاتك ولا نسختك الاحتياطية.')) + '</div>' +
       '</div>' +
 
@@ -786,6 +794,19 @@
     c.key = ''; c.enabled = false;
     App.save(); App.render();
     App.toast(T('المفتاح اتمسح'));
+  };
+
+
+  App.actions['ai-test'] = function () {
+    var out = function (t) { state.ui.aiTest = t; App.render(); };
+    var c = App.ai.cfg();
+    if (!c.key) { out(T('مفيش مفتاح محفوظ. الصق المفتاح واضغط «حفظ المفتاح» الأول.')); return; }
+    out(T('بجرّب…'));
+    App.ai.ask('اختبار سريع')
+      .then(function (txt) { out('✅ HTTP 200 · ' + T('الموديل رد') + ': ' + String(txt).slice(0, 120)); })
+      .catch(function (err) {
+        out('❌ HTTP ' + (err.status || '—') + '\n' + (err.message || '') + '\n' + T('الموديل') + ': ' + (err.model || c.model) + '\nURL: ' + (err.url || ''));
+      });
   };
 
 })();
