@@ -134,7 +134,7 @@
           '<div class="rem-ico">' + ico('bell', 14) + '</div>' +
           '<div style="min-width:0"><div class="task-title">' + esc(it.task.title) + '</div>' +
           '<div class="task-meta"><span class="chip gold">' + esc(it.task.reminder.at) + '</span>' +
-          '<span class="chip">' + esc(when) + '</span></div></div>' +
+          '<span class="chip">' + when + '</span></div></div>' +
           '<div class="task-actions"><button class="icon-btn" data-act="edit-task" data-id="' + it.task.id + '">' + ico('edit', 15) + '</button></div>' +
           '</div>';
       }).join('') + '</div></div>';
