@@ -526,6 +526,7 @@
     { id: 'growth', label: 'مركز النمو', icon: 'sparkle', sub: 'انتصارات ودروس وتأمل يومي' },
     { id: 'report', label: 'التقرير الشهري', icon: 'doc', sub: 'ملخص الشهر وتصديره' },
     { id: 'review', label: 'المراجعة', icon: 'check', sub: 'مراجعة اليوم والأسبوع' },
+    { id: 'assistant', label: 'المساعد', icon: 'sparkle', sub: 'اسأل عن يومك وبياناتك' },
     { id: 'settings', label: 'الإعدادات', icon: 'settings', sub: 'المظهر، النسخ الاحتياطي، القفل' }
   ];
 
@@ -547,6 +548,109 @@
             '<div class="task-meta"><span class="chip gold">' + ico('bell', 12) + esc(it.task.reminder.at) + '</span></div></div></div>';
         }).join('') + '</div></div>' : '') +
       '<div class="more-tiles">' + tiles + '</div>';
+  };
+
+
+  /* ---------------- assistant (local, rule based, no server) ---------------- */
+  function asstAnswer(q) {
+    var db = state().db, today = L.todayKey(), ws = db.profile.weekStart;
+    var tasks = db.tasks || [], open = tasks.filter(L.isOpen);
+    var ql = App.toDigits(String(q || '')).toLowerCase();
+    var todays = tasks.filter(function (t) { return t.date === today; });
+    var overdue = open.filter(function (t) { return t.date && t.date < today; });
+    var top = open.filter(function (t) { return t.priority === 'critical' || t.priority === 'high'; })
+      .sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? -1 : 1; })[0];
+    var up = App.reminders.upcoming(1);
+
+    function has() { for (var i = 0; i < arguments.length; i++) if (ql.indexOf(arguments[i]) >= 0) return true; return false; }
+
+    if (!ql.trim()) return T('اكتب سؤالك الأول.');
+    if (has('متأخر', 'متراكم', 'فايت', 'overdue'))
+      return overdue.length
+        ? T('عندك') + ' ' + num(overdue.length) + ' ' + T('مهمة متأخرة:') + ' ' + overdue.slice(0, 4).map(function (t) { return '«' + t.title + '»'; }).join('، ') + '. ' + T('ابدأ بأصغر واحدة.')
+        : T('مفيش مهام متأخرة. تمام.');
+    if (has('أهم', 'اهم', 'أول', 'ابدأ', 'top'))
+      return top ? T('أهم حاجة عندك:') + ' «' + top.title + '»' + (top.start ? ' ' + T('الساعة') + ' ' + top.start : '') + (top.date ? ' · ' + App.fmtShort(top.date) : '') + '.'
+        : T('مفيش مهام مفتوحة. تقدر تخطط بكرة.');
+    if (has('عادات', 'عادة', 'habit')) {
+      var hs = (db.habits || []).filter(function (h) { return h && !h.archived; });
+      if (!hs.length) return T('لسه مفيش عادات مسجلة. ضيف عادة من صفحة العادات.');
+      return T('عاداتك:') + ' ' + hs.map(function (h) {
+        var c = L.habitConsistency(h, today, ws, 4);
+        return h.title + ' (' + num(c) + '%)';
+      }).join('، ') + '.';
+    }
+    if (has('التزام', 'سكور', 'score')) {
+      var sc = L.discipline(tasks, today, { today: today, weekStart: ws, habits: db.habits || [], review: (db.reviews || {})[today] || null });
+      return T('سكور الالتزام النهاردة') + ': ' + num(Math.round(sc && sc.score != null ? sc.score : 0)) + ' ' + T('من ١٠٠') + '.';
+    }
+    if (has('أسبوع', 'اسبوع', 'week')) {
+      var w = L.weekSeries(tasks, today, 1, ws)[0] || { planned: 0, done: 0, completion: 0 };
+      return w.planned ? T('الأسبوع ده:') + ' ' + num(w.done) + '/' + num(w.planned) + ' ' + T('مهمة') + ' (' + num(Math.round(w.completion)) + '%).'
+        : T('لسه مفيش مهام متسجلة الأسبوع ده.');
+    }
+    if (has('تنبيه', 'تذكير', 'remind'))
+      return up.length
+        ? T('أقرب تنبيه:') + ' «' + up[0].task.title + '» ' + up[0].task.reminder.at + '.'
+        : T('مفيش تنبيهات قريبة. تقدر تضيف تنبيه من محرر المهمة.');
+    if (has('فاضل', 'متبقي', 'باقي', 'remaining'))
+      return T('فاضل عندك') + ' ' + num(open.length) + ' ' + T('مهمة مفتوحة') + (todays.length ? '، ' + T('منهم') + ' ' + num(todays.filter(L.isOpen).length) + ' ' + T('النهاردة') : '') + '.';
+    if (has('النهاردة', 'اليوم', 'today'))
+      return todays.length
+        ? T('النهاردة عندك') + ' ' + num(todays.length) + ' ' + T('مهمة') + '، ' + T('خلصت') + ' ' + num(todays.filter(function (t) { return t.status === 'done'; }).length) + '. ' + T('أولوياتك:') + ' ' + todays.filter(L.isOpen).slice(0, 3).map(function (t) { return '«' + t.title + '»'; }).join('، ')
+        : T('مفيش مهام مسجلة النهاردة. تحب تضيف واحدة؟');
+    if (has('تحفيز', 'motiv'))
+      return motivationLine(db).ar;
+    return T('مش فاهم السؤال ده لسه. جرّب: «النهاردة»، «متأخر»، «أهم حاجة»، «العادات»، «الالتزام»، «فاضل إيه»، «تنبيهاتي».');
+  }
+
+  function briefingCard() {
+    var db = state().db, today = L.todayKey();
+    var tasks = db.tasks || [];
+    var todays = tasks.filter(function (t) { return t.date === today; });
+    var done = todays.filter(function (t) { return t.status === 'done'; }).length;
+    var overdue = tasks.filter(function (t) { return L.isOpen(t) && t.date && t.date < today; }).length;
+    var up = App.reminders.upcoming(1);
+    return '<div class="card"><div class="card-head"><div class="card-title">' + esc(T('ملخص النهاردة')) + '</div>' +
+      '<span class="card-sub">' + esc(App.fmtDate(today)) + '</span></div>' +
+      '<div class="small" style="line-height:2">' +
+      (todays.length
+        ? esc(T('عندك') + ' ' + num(todays.length) + ' ' + T('مهمة النهاردة، خلّصت') + ' ' + num(done) + '.')
+        : esc(T('مفيش مهام مسجلة النهاردة.'))) + '<br>' +
+      (overdue ? esc(T('وفيه') + ' ' + num(overdue) + ' ' + T('مهمة متأخرة محتاجة قرار.')) : esc(T('ومفيش حاجة متأخرة.'))) +
+      (up.length ? '<br>' + esc(T('أقرب تنبيه') + ': ' + up[0].task.title + ' · ' + up[0].task.reminder.at) : '') +
+      '</div></div>';
+  }
+
+  App.views.assistant = function () {
+    var last = state().ui.asstLast || '';
+    var q = state().ui.asstQ || '';
+    return '<div class="page-head"><div><h1>' + esc(T('المساعد')) + '</h1>' +
+      '<div class="page-sub">' + esc(T('بيجاوب من بياناتك على جهازك، من غير أي سيرفر')) + '</div></div></div>' +
+      briefingCard() +
+      '<div class="card" style="margin-top:12px"><div class="card-head"><div class="card-title">' + esc(T('اسألني')) + '</div></div>' +
+      '<div class="row" style="gap:8px">' +
+      '<input class="input" id="asst-q" data-num="digits" style="flex:1" placeholder="' + esc(T('مثال: أهم حاجة النهاردة؟')) + '" value="' + esc(q) + '">' +
+      '<button class="btn primary" data-act="asst-ask">' + esc(T('اسأل')) + '</button></div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">' +
+      ['النهاردة', 'أهم حاجة', 'متأخر', 'فاضل إيه', 'العادات', 'الالتزام'].map(function (x) {
+        return '<button class="btn sm ghost" data-act="asst-quick" data-q="' + esc(x) + '">' + esc(x) + '</button>';
+      }).join('') + '</div>' +
+      (last ? '<div class="divider"></div><div class="small" style="line-height:1.9">' + esc(last) + '</div>' : '') +
+      '</div>';
+  };
+
+  App.actions['asst-ask'] = function () {
+    var el = document.getElementById('asst-q');
+    var q = el ? el.value : '';
+    state().ui.asstQ = q;
+    state().ui.asstLast = asstAnswer(q);
+    App.render();
+  };
+  App.actions['asst-quick'] = function (el) {
+    state().ui.asstQ = el.dataset.q || '';
+    state().ui.asstLast = asstAnswer(el.dataset.q || '');
+    App.render();
   };
 
 })();

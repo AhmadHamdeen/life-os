@@ -9,7 +9,7 @@
   var App = window.App = {};
   var KEY = 'lifeos.v1';
   var SCHEMA = 4;                 // bump when the data shape changes
-  var APP_VERSION = '2.6.2';      // shown in Settings, must match sw.js VERSION
+  var APP_VERSION = '2.7.0';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -660,7 +660,7 @@
   } catch (e) {}
 
   /* ---------------- router ---------------- */
-  var ROUTES = ['dashboard', 'tasks', 'day', 'week', 'month', 'review', 'settings', 'habits', 'goals', 'insights', 'growth', 'report', 'more'];
+  var ROUTES = ['dashboard', 'tasks', 'day', 'week', 'month', 'review', 'settings', 'habits', 'goals', 'insights', 'growth', 'report', 'more', 'assistant'];
 
   function parseHash() {
     var raw = (location.hash || '').replace(/^#\/?/, '');
