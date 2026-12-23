@@ -9,7 +9,7 @@
   var App = window.App = {};
   var KEY = 'lifeos.v1';
   var SCHEMA = 4;                 // bump when the data shape changes
-  var APP_VERSION = '2.8.1';      // shown in Settings, must match sw.js VERSION
+  var APP_VERSION = '2.9.0';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -491,7 +491,7 @@
         name: name || '', lang: 'ar', createdAt: isoNow(),
         passcode: null, onboarded: false, weekStart: 6
       },
-      settings: { dayStart: '08:00', dayEnd: '22:00', reminders: { plan: '08:00', review: '21:30', enabled: false }, ai: { enabled: false, key: '', model: 'gemini-2.5-flash' } },
+      settings: { dayStart: '08:00', dayEnd: '22:00', reminders: { plan: '08:00', review: '21:30', enabled: false }, ai: { enabled: false, key: '', model: 'gemini-3.5-flash-lite' } },
       tasks: [], weeks: {}, months: {}, reviews: {}, habits: [], goals: [],
       wins: [], lessons: [], reflect: {},
       meta: { lastOpen: isoNow(), created: isoNow(), today: today }
@@ -522,6 +522,15 @@
     d.habits.forEach(function (h) { h.log = h.log || {}; h.cadence = h.cadence || 'daily'; h.target = Math.max(1, Number(h.target) || 1); });
     d.goals.forEach(function (g) { g.milestones = Array.isArray(g.milestones) ? g.milestones : []; g.category = g.category || 'career'; });
     d.meta = d.meta || {};
+    // one-time: models that Google no longer serves to new keys -> the working default
+    if (d.settings && d.settings.ai) {
+      var oldModel = String(d.settings.ai.model || '');
+      if (oldModel === 'gemini-2.5-flash' || oldModel === 'gemini-2.5-flash-lite' || oldModel === 'gemini-flash-latest') {
+        d.settings.ai.model = 'gemini-3.5-flash-lite';
+      } else if (!oldModel) {
+        d.settings.ai.model = 'gemini-3.5-flash-lite';
+      }
+    }
     d.v = SCHEMA;
     d.tasks.forEach(function (t) {
       t.id = t.id || L.uid('t');
@@ -1152,7 +1161,7 @@
   var AI = {
     cfg: function () {
       var c = (state.db.settings && state.db.settings.ai) || {};
-      return { enabled: !!c.enabled, key: String(c.key || '').trim(), model: String(c.model || 'gemini-2.5-flash') };
+      return { enabled: !!c.enabled, key: String(c.key || '').trim(), model: String(c.model || 'gemini-3.5-flash-lite') };
     },
     ready: function () {
       var c = AI.cfg();
@@ -1213,17 +1222,29 @@
         meta.message = 'الجهاز أوفلاين (navigator.onLine = false)';
         return Promise.reject(Object.assign(new Error(meta.message), meta));
       }
-      return fetch(url, {
-        method: 'POST',
-        mode: 'cors',
-        credentials: 'omit',
-        cache: 'no-store',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': c.key
-        },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-      }).then(function (res) {
+      var gen = { maxOutputTokens: 1200 };
+      // Gemini 3 non-lite models spend output tokens on thinking; turn that off for a full answer
+      if (/^gemini-3/.test(c.model) && c.model.indexOf('lite') < 0) gen.thinkingConfig = { thinkingBudget: 0 };
+      var payload = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: gen });
+      function send(triesLeft) {
+        return fetch(url, {
+          method: 'POST',
+          mode: 'cors',
+          credentials: 'omit',
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': c.key
+          },
+          body: payload
+        }).then(function (res) {
+          if ((res.status === 503 || res.status === 429) && triesLeft > 0) {
+            return new Promise(function (r) { setTimeout(r, 900); }).then(function () { return send(triesLeft - 1); });
+          }
+          return res;
+        });
+      }
+      return send(1).then(function (res) {
         return res.text().then(function (raw) {
           if (!res.ok) {
             var msg = raw || ('HTTP ' + res.status);

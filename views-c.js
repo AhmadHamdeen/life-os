@@ -162,7 +162,7 @@
       '<div class="field" style="margin-bottom:10px"><label>' + T('مفتاح Google AI Studio') + '</label>' +
       '<input class="input" type="password" autocomplete="off" id="ai-key" value="' + esc(ai.key || '') + '" placeholder="' + esc(T('الصق المفتاح هنا')) + '"></div>' +
       '<div class="field" style="margin-bottom:10px"><label>' + T('الموديل') + '</label>' +
-      '<input class="input" id="ai-model" value="' + esc(ai.model || 'gemini-2.5-flash') + '"></div>' +
+      '<input class="input" id="ai-model" value="' + esc(ai.model || 'gemini-3.5-flash-lite') + '"></div>' +
       '<div class="row" style="gap:8px;flex-wrap:wrap">' +
       '<button class="btn ' + (ai.enabled ? 'danger' : 'primary') + ' sm" data-act="ai-toggle">' + (ai.enabled ? T('اقفل المساعد الذكي') : T('فعّل المساعد الذكي')) + '</button>' +
       '<button class="btn sm" data-act="ai-save">' + T('حفظ المفتاح') + '</button>' +
@@ -623,7 +623,7 @@
     var name = 'life-os-backup-' + L.todayKey() + '.json';
     // the optional AI key never leaves this device: keep it out of the backup file
     var copy = JSON.parse(JSON.stringify(db));
-    if (copy.settings && copy.settings.ai) { copy.settings.ai = { enabled: false, key: '', model: copy.settings.ai.model || 'gemini-2.5-flash' }; }
+    if (copy.settings && copy.settings.ai) { copy.settings.ai = { enabled: false, key: '', model: copy.settings.ai.model || 'gemini-3.5-flash-lite' }; }
     download(name, JSON.stringify(copy, null, 2), 'application/json');
     db.meta = db.meta || {};
     db.meta.lastBackup = App.isoNow();
