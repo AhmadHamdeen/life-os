@@ -704,7 +704,8 @@
       }
       return '';
     }
-    return '<div class="divider"></div><div class="tiny dim" style="margin-bottom:6px">' + esc(T('نتايج من النت')) + '</div>' +
+    return '<div class="divider"></div><div class="tiny dim" style="margin-bottom:6px">' +
+      esc(T('نتايج من النت')) + ' · ' + esc(num(links.length)) + '</div>' +
       links.map(function (l) {
         return '<a class="vid-row" href="' + esc(l.uri) + '" target="_blank" rel="noopener noreferrer">' +
           '<span class="vid-ico">' + ico('globe', 16) + '</span>' +

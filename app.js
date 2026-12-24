@@ -9,7 +9,7 @@
   var App = window.App = {};
   var KEY = 'lifeos.v1';
   var SCHEMA = 4;                 // bump when the data shape changes
-  var APP_VERSION = '2.9.6';      // shown in Settings, must match sw.js VERSION
+  var APP_VERSION = '2.9.7';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -1343,8 +1343,9 @@
       function buildPrompt(search) {
         if (search) {
           return 'أنت مساعد عملي. استخدم البحث في جوجل وابحث فعليًا عن اللي المستخدم طالبه. ' +
-            'لما يطلب فيديوهات أو لينكات: ارجع ٣-٥ لينكات حقيقية من نتايج البحث مع عنوان كل واحد، ' +
-            'ومن غير ما تخترع أي لينك. ردك بالعربي المصري وقصير.\n\n' +
+            'لما يطلب فيديوهات أو لينكات: ارجع لينكات حقيقية من نتايج البحث مع عنوان كل واحد، ' +
+            'ومن غير ما تخترع أي لينك. متذكرش عدد محدد (زي «٣ فيديوهات») — التطبيق بيعرض اللينكات وبيعدّها لوحده. ' +
+            'ردك بالعربي المصري وقصير.\n\n' +
             'سؤال المستخدم: ' + question;
         }
         return 'أنت مساعد شخصي مصري عملي. ردك بالعربي المصري، قصير ومفيد. ' +
