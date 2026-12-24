@@ -9,7 +9,7 @@
   var App = window.App = {};
   var KEY = 'lifeos.v1';
   var SCHEMA = 4;                 // bump when the data shape changes
-  var APP_VERSION = '2.9.8';      // shown in Settings, must match sw.js VERSION
+  var APP_VERSION = '2.9.9';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -1339,6 +1339,7 @@
       };
     },
     MODELS: ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'],
+    SEARCH_MODELS: ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash'],
     ask: function (question, opts) {
       opts = opts || {};
       var wantSearch = !!opts.search;
@@ -1361,8 +1362,12 @@
         meta.message = 'الجهاز أوفلاين (navigator.onLine = false)';
         return Promise.reject(Object.assign(new Error(meta.message), meta));
       }
-      // configured model first, then the fallbacks (each model has its own quota)
-      var list = [c.model].concat(AI.MODELS.filter(function (m) { return m !== c.model; }));
+      // configured model first, then the fallbacks (each model has its own quota).
+      // when we need search results, walk the search-capable list instead and stop at the
+      // first model that actually returns grounding data.
+      var list = wantSearch
+        ? [c.model].concat(AI.SEARCH_MODELS.filter(function (m) { return m !== c.model; })).slice(0, 3)
+        : [c.model].concat(AI.MODELS.filter(function (m) { return m !== c.model; }));
 
       function buildBody(model, useSearch) {
         var promptText = buildPrompt(useSearch);
@@ -1425,8 +1430,11 @@
       function isQuota(err) { return err && (err.status === 429 || err.status === 403); }
 
       // per model: try (with search if asked) -> if quota, retry once without search -> then next model
-      function step(i) {
+      var bestText = null;
+      function step(i, keep) {
+        if (keep && !bestText) bestText = keep;
         if (i >= list.length) {
+          if (wantSearch && bestText) return bestText;   // no model searched: give the text back honestly
           var e = new Error(meta.message || 'كل الموديلات رجّعت خطأ');
           e.status = meta.status; e.model = meta.model; e.url = meta.url; e.quota = true;
           throw e;
@@ -1434,8 +1442,11 @@
         var model = list[i];
         return oneCall(model, wantSearch, 1).then(function (res) {
           if (wantSearch && res && !res.grounded && !res.links.length) {
-            // the model answered without searching: ask it once more, explicitly, to search
-            return oneCall(model, true, 0).catch(function () { return res; });
+            // this model answered without searching: ask it once more, then try the next model
+            return oneCall(model, true, 0).then(function (res2) {
+              if (res2 && (res2.grounded || (res2.links && res2.links.length))) return res2;
+              return step(i + 1, res2 || res);
+            }).catch(function () { return step(i + 1, res); });
           }
           return res;
         }).catch(function (err) {

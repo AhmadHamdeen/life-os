@@ -728,9 +728,16 @@
     var ui = state().ui, links = ui.asstLinks || [];
     if (!links.length) {
       if (ui.asstSearched && ui.asstSrc === 'ai') {
-        return '<div class="tiny dim" style="margin-top:8px">' + esc(ui.asstSearchRan
+        var note = esc(ui.asstSearchRan
           ? T('بحث في النت ومرجّعش لينكات مفيدة للسؤال ده.')
-          : T('الموديل رد من غير ما يبحث. جرّب تصيغ السؤال بصيغة أوضح زي: «فيديوهات عن …».')) + '</div>';
+          : T('الموديل مردش بنتايج بحث. دي فيديوهات محفوظة عندي وشغالة:'));
+        var saved = looksForVideos(ui.asstQ) ? VIDEOS.slice(0, 3).map(function (v) {
+          return '<a class="vid-row" href="https://www.youtube.com/watch?v=' + v.id + '" target="_blank" rel="noopener noreferrer">' +
+            '<span class="vid-ico">' + ico('sparkle', 16) + '</span>' +
+            '<span class="vid-txt"><b>' + esc(lang() === 'en' ? v.en : v.ar) + '</b>' +
+            '<span class="tiny dim">' + esc(v.ch) + '</span></span></a>';
+        }).join('') : '';
+        return '<div class="tiny dim" style="margin-top:8px">' + note + '</div>' + saved;
       }
       return '';
     }
