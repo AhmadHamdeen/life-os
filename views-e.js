@@ -697,8 +697,10 @@
   function linksBlock() {
     var ui = state().ui, links = ui.asstLinks || [];
     if (!links.length) {
-      if (ui.asstSearched && ui.asstSrc === 'ai' && !ui.asstGrounded) {
-        return '<div class="tiny dim" style="margin-top:8px">' + esc(T('البحث في النت مش متاح للمفتاح/الموديل ده — مفيش لينكات معروضة.')) + '</div>';
+      if (ui.asstSearched && ui.asstSrc === 'ai') {
+        return '<div class="tiny dim" style="margin-top:8px">' + esc(ui.asstSearchRan
+          ? T('بحث في النت ومرجّعش لينكات مفيدة للسؤال ده.')
+          : T('الموديل رد من غير ما يبحث. جرّب تصيغ السؤال بصيغة أوضح زي: «فيديوهات عن …».')) + '</div>';
       }
       return '';
     }
@@ -747,6 +749,7 @@
         ui.asstLinks = (res && res.links) || [];
         ui.asstGrounded = !!(res && res.grounded);
         ui.asstSearched = search;
+        ui.asstSearchRan = !!(res && res.searchRan);
         ui.asstModel = (res && res.model) || '';
         if (!ui.asstLast && !ui.asstLinks.length) ui.asstLast = T('مفيش نتيجة واضحة للسؤال ده.');
         App.render();

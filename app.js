@@ -9,7 +9,7 @@
   var App = window.App = {};
   var KEY = 'lifeos.v1';
   var SCHEMA = 4;                 // bump when the data shape changes
-  var APP_VERSION = '2.9.5';      // shown in Settings, must match sw.js VERSION
+  var APP_VERSION = '2.9.6';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -1340,9 +1340,18 @@
       opts = opts || {};
       var wantSearch = !!opts.search;
       var c = AI.cfg();
-      var prompt = 'أنت مساعد شخصي مصري عملي. ردك بالعربي المصري، قصير ومفيد. ' +
-        'لو السؤال محتاج بيانات شخصية مش عندك، قول إنك مش شايف بياناته واقترح يسأل المساعد المحلي جوه التطبيق.\n\n' +
-        'سؤال المستخدم: ' + question;
+      function buildPrompt(search) {
+        if (search) {
+          return 'أنت مساعد عملي. استخدم البحث في جوجل وابحث فعليًا عن اللي المستخدم طالبه. ' +
+            'لما يطلب فيديوهات أو لينكات: ارجع ٣-٥ لينكات حقيقية من نتايج البحث مع عنوان كل واحد، ' +
+            'ومن غير ما تخترع أي لينك. ردك بالعربي المصري وقصير.\n\n' +
+            'سؤال المستخدم: ' + question;
+        }
+        return 'أنت مساعد شخصي مصري عملي. ردك بالعربي المصري، قصير ومفيد. ' +
+          'لو السؤال محتاج بيانات شخصية مش عندك، قول إنك مش شايف بياناته واقترح يسأل المساعد المحلي جوه التطبيق.\n\n' +
+          'سؤال المستخدم: ' + question;
+      }
+      var prompt = buildPrompt(wantSearch);
       var meta = { model: c.model, url: '', status: 0, message: '' };
       if (!navigator.onLine) {
         meta.message = 'الجهاز أوفلاين (navigator.onLine = false)';
@@ -1352,9 +1361,10 @@
       var list = [c.model].concat(AI.MODELS.filter(function (m) { return m !== c.model; }));
 
       function buildBody(model, useSearch) {
+        var promptText = buildPrompt(useSearch);
         var gen = { maxOutputTokens: 1200 };
         if (/^gemini-3/.test(model) && model.indexOf('lite') < 0) gen.thinkingConfig = { thinkingBudget: 0 };
-        var body = { contents: [{ parts: [{ text: prompt }] }], generationConfig: gen };
+        var body = { contents: [{ parts: [{ text: promptText }] }], generationConfig: gen };
         if (useSearch) body.tools = [{ google_search: {} }];
         return JSON.stringify(body);
       }
@@ -1384,22 +1394,26 @@
             var txt = cand && cand.content && cand.content.parts && cand.content.parts[0] && cand.content.parts[0].text;
             var gm = cand && cand.groundingMetadata;
             var links = [];
-            if (gm && gm.groundingChunks) {
-              var seen = {};
-              gm.groundingChunks.forEach(function (ch) {
-                var w = (ch && ch.web) || {};
-                if (!w.uri || seen[w.uri]) return;
-                seen[w.uri] = 1;
-                var t = String(w.title || '').replace(/\s*[-|\u2013]\s*YouTube\s*$/i, '').trim();
-                links.push({ uri: w.uri, title: t || w.uri, host: (function (u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })(w.uri) });
-              });
+            var seen = {};
+            function addLink(uri, title) {
+              if (!uri || seen[uri]) return;
+              seen[uri] = 1;
+              var t = String(title || '').replace(/\s*[-|\u2013]\s*YouTube\s*$/i, '').trim();
+              links.push({ uri: uri, title: t || uri, host: (function (u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })(uri) });
             }
+            if (gm && gm.groundingChunks) {
+              gm.groundingChunks.forEach(function (ch) { var w = (ch && ch.web) || {}; addLink(w.uri, w.title); });
+            }
+            // some responses cite sources here instead
+            var cites = (cand && cand.citationMetadata && cand.citationMetadata.citationSources) || [];
+            cites.forEach(function (cs) { addLink(cs && cs.uri, cs && cs.title); });
+            var searched = !!(gm && ((gm.webSearchQueries && gm.webSearchQueries.length) || (gm.groundingChunks && gm.groundingChunks.length)));
             if (!txt && !links.length) {
               var e3 = new Error('رد فاضي' + (parsed.promptFeedback ? ' · ' + JSON.stringify(parsed.promptFeedback).slice(0, 160) : ''));
               e3.status = res.status; e3.url = url; e3.model = model;
               throw e3;
             }
-            return { text: String(txt || '').trim(), links: links, grounded: !!(gm && gm.groundingChunks && gm.groundingChunks.length), model: model, searched: useSearch };
+            return { text: String(txt || '').trim(), links: links, grounded: !!(gm && gm.groundingChunks && gm.groundingChunks.length), searched: useSearch, searchRan: searched, model: model };
           });
         });
       }
@@ -1414,7 +1428,13 @@
           throw e;
         }
         var model = list[i];
-        return oneCall(model, wantSearch, 1).catch(function (err) {
+        return oneCall(model, wantSearch, 1).then(function (res) {
+          if (wantSearch && res && !res.grounded && !res.links.length) {
+            // the model answered without searching: ask it once more, explicitly, to search
+            return oneCall(model, true, 0).catch(function () { return res; });
+          }
+          return res;
+        }).catch(function (err) {
           if (err.status) { meta.status = err.status; meta.model = model; meta.url = err.url; meta.message = err.message; }
           if (isQuota(err)) {
             // grounding may be what pushed it over: retry the same question without search
