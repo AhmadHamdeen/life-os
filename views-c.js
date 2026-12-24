@@ -278,6 +278,14 @@
       '<div class="field"><label>' + T('البداية') + '</label><input class="input" type="time" name="start" value="' + esc(t.start || '') + '"></div>' +
       '<div class="field"><label>' + T('النهاية') + '</label><input class="input" type="time" name="end" value="' + esc(t.end || '') + '"></div>' +
       '<div class="field"><label>' + T('المدة المتوقعة (دقيقة)') + '</label><input class="input" type="text" inputmode="numeric" data-num="int" min="0" step="5" name="estimateMin" value="' + esc(t.estimateMin || '') + '"></div>' +
+      '<div class="field full"><label>' + T('المؤقت') + '</label>' +
+      '<div class="row" style="gap:8px;align-items:center">' +
+      ((t.id && App.timer.running() && App.timer.running().taskId === t.id)
+        ? '<button type="button" class="btn danger sm" data-act="timer-toggle" data-id="' + t.id + '">' + ico('pause', 14) + T('وقّف المؤقت') + '</button>' +
+          '<span class="chip gold" data-timer-live>' + App.dur(0) + '</span>'
+        : (t.id ? '<button type="button" class="btn sm" data-act="timer-toggle" data-id="' + t.id + '">' + ico('play', 14) + T('ابدأ المؤقت') + '</button>' : '')) +
+      '<span class="tiny dim">' + esc(T('الوقت بيتحسب حتى لو قفلت التطبيق، وبيتضاف على الوقت الفعلي.')) + '</span>' +
+      '</div></div>' +
       '<div class="field"><label>' + T('الوقت الفعلي (دقيقة)') + '</label><input class="input" type="text" inputmode="numeric" data-num="int" min="0" step="5" name="actualMin" value="' + esc(t.actualMin || '') + '"></div>' +
       '<div class="field"><label>' + T('الموعد النهائي') + '</label><input class="input" type="date" name="deadline" value="' + esc(t.deadline || '') + '"></div>' +
       '<div class="field full"><label>' + T('التكرار') + '</label>' +
@@ -493,6 +501,12 @@
     App.render();
   };
 
+  A['timer-toggle'] = function (el) {
+    var id = el && el.dataset ? el.dataset.id : '';
+    if (!id) return;
+    App.closeModal();
+    App.timer.toggle(id);
+  };
   A['add-task'] = function (el) { openEditor(null, { date: el.dataset.date || L.todayKey() }); };
   A['edit-task'] = function (el) {
     var t = App.getTask(el.dataset.id);
@@ -502,7 +516,12 @@
     var t = App.getTask(el.dataset.id);
     if (!t) return;
     if (t.status === 'done') { t.status = 'todo'; t.completedAt = null; }
-    else { t.status = 'done'; t.completedAt = App.isoNow(); }
+    else {
+      t.status = 'done'; t.completedAt = App.isoNow();
+      // finishing a task stops its timer and banks the time
+      var run = App.timer.running();
+      if (run && run.taskId === t.id) App.timer.stop(true);
+    }
     t.updatedAt = App.isoNow();
     var next = App.recur.afterStatus(t);
     App.save();

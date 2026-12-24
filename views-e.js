@@ -57,11 +57,13 @@
       return vals.length ? Math.round(vals.reduce(function (s, x) { return s + x.adherence; }, 0) / vals.length) : null;
     })();
 
+    var tt = trackedTime(tasks, 7);
     var kpis = '<div class="grid g-2 kpi-grid">' +
       kpi(T('إنجاز آخر ٣٠ يوم'), pct(completion30), App.ratio(num(done30), num(planned30)) + ' ' + T('مهمة'), true) +
       kpi(T('الالتزام بالجدول'), adherence7 == null ? '—' : pct(adherence7), T('آخر ٧ أيام'), false) +
       kpi(T('متوسط سكور الالتزام'), avgScore == null ? '—' : num(avgScore), T('آخر ٣٠ يوم'), false) +
       kpi(T('سلسلة الالتزام'), num(st.current), T('يوم متتالي بسكور ٦٠+'), false) +
+      kpi(T('وقت حقيقي متسجل'), tt.min ? App.dur(tt.min) : '—', tt.sessions ? App.bdi(num(tt.sessions)) + ' ' + T('جلسة مؤقت') : T('لسه مفيش مؤقتات'), true) +
       '</div>';
 
     // daily trend
@@ -108,6 +110,15 @@
         '<div class="pv-num tiny num">' + (x.planned ? hours(x.planned) : '—') + '</div>' +
         '</div>';
     }).join('');
+    var timedTasks = tasks.filter(function (t) { return (tt.per[t.id] || 0) > 0; })
+      .sort(function (a, b) { return (tt.per[b.id] || 0) - (tt.per[a.id] || 0); }).slice(0, 5);
+    var timedRows = timedTasks.map(function (t) {
+      var real = tt.per[t.id] || 0, est = Number(t.estimateMin) || 0;
+      var over = est && real > est;
+      return '<div class="wd-row"><div class="wd-name">' + esc(t.title) + '</div>' +
+        '<div class="tiny num" style="min-width:96px;text-align:end' + (over ? ';color:var(--warn,#d08a3c)' : '') + '">' +
+        esc(App.dur(real)) + (est ? ' / ' + esc(App.dur(est)) : '') + '</div></div>';
+    }).join('');
     var pvCard = '<div class="card"><div class="card-head"><div class="card-title">' + T('المخطط مقابل الفعلي') + '</div>' +
       '<span class="card-sub">' + T('آخر ٧ أيام') + '</span></div>' +
       (last7.plannedCount ? pvRows : emptyCard('clock', T('لسه مفيش ساعات مسجلة'), T('حدد مدة للمهام عشان تقارن.'))) +
@@ -115,7 +126,9 @@
       '<div class="row" style="gap:14px;flex-wrap:wrap">' +
       '<div><div class="kpi-label">' + T('مخطط') + '</div><div class="strong num">' + (last7.plannedMin ? hours(last7.plannedMin) : '—') + '</div></div>' +
       '<div><div class="kpi-label">' + T('فعلي') + '</div><div class="strong num">' + (last7.actualMin ? hours(last7.actualMin) : '—') + '</div></div>' +
-      '</div></div>';
+      '</div>' +
+      (timedRows ? '<div class="divider"></div><div class="tiny dim" style="margin-bottom:6px">' + T('وقت المؤقت مقابل المقدر') + '</div>' + timedRows : '') +
+      '</div>';
 
     // discipline history
     var ds = L.disciplineSeries(tasks, today, 30, { weekStart: ws, habits: db.habits || [], reviews: db.reviews || {} });
@@ -229,6 +242,23 @@
     { id: '68IcEa2BRC8', ch: 'Motiversity', ar: 'لا تستسلم — كوتش باين', en: 'NEVER GIVE UP — Coach Pain' },
     { id: '1bumPyvzCyo', ch: 'MotivationHub', ar: 'خطاب أرنولد شوارزنيجر', en: 'Arnold Schwarzenegger speech' }
   ];
+
+
+  /* real time from the task timer (last N days of timeLog entries) */
+  function trackedTime(tasks, days) {
+    var from = L.seriesDays(days || 7, L.todayKey())[0];
+    var mins = 0, count = 0, per = {};
+    (tasks || []).forEach(function (t) {
+      (t.timeLog || []).forEach(function (e) {
+        var day = String(e.to || e.from || '').slice(0, 10);
+        if (!day || day < from) return;
+        mins += Number(e.min) || 0;
+        count++;
+        per[t.id] = (per[t.id] || 0) + (Number(e.min) || 0);
+      });
+    });
+    return { min: mins, sessions: count, per: per };
+  }
 
   function motivationLine(db) {
     var today = L.todayKey(), ws = db.profile.weekStart;

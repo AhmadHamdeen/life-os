@@ -9,7 +9,7 @@
   var App = window.App = {};
   var KEY = 'lifeos.v1';
   var SCHEMA = 4;                 // bump when the data shape changes
-  var APP_VERSION = '2.9.7';      // shown in Settings, must match sw.js VERSION
+  var APP_VERSION = '2.9.8';      // shown in Settings, must match sw.js VERSION
 
   /* ---------------- tiny helpers ---------------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -468,6 +468,8 @@
     doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+    play: '<path d="M7 4.5v15l13-7.5z"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>',
     repeat: '<path d="M4 12a8 8 0 0 1 13.7-5.7L20 8"/><path d="M20 4v4h-4"/><path d="M20 12a8 8 0 0 1-13.7 5.7L4 16"/><path d="M4 20v-4h4"/>'
   };
   function ico(name, size) {
@@ -1306,6 +1308,7 @@
     render();
     registerSW();
     Reminders.start();
+    if (App.timer) setInterval(App.timer.tick, 1000);
   };
 
 
@@ -1467,6 +1470,61 @@
     }
   };
   App.ai = AI;
+
+
+  /* ---------------- task timer (real time, survives app close) ---------------- */
+  var Timer = {
+    running: function () { return state.db.timer && state.db.timer.taskId ? state.db.timer : null; },
+    elapsedMs: function () {
+      var r = Timer.running();
+      if (!r) return 0;
+      var started = new Date(r.startedAt).getTime();
+      if (isNaN(started)) return 0;
+      return Math.max(0, Date.now() - started);
+    },
+    task: function () {
+      var r = Timer.running();
+      return r ? getTask(r.taskId) : null;
+    },
+    start: function (taskId) {
+      var t = getTask(taskId);
+      if (!t) return;
+      if (Timer.running() && state.db.timer.taskId !== taskId) Timer.stop(true);
+      state.db.timer = { taskId: taskId, startedAt: isoNow() };
+      save();
+      render();
+      toast(T('المؤقت شغال على') + ': ' + t.title);
+    },
+    stop: function (silent) {
+      var r = Timer.running();
+      if (!r) return 0;
+      var ms = Timer.elapsedMs();
+      var mins = Math.max(1, Math.round(ms / 60000));
+      var t = getTask(r.taskId);
+      if (t) {
+        t.actualMin = (Number(t.actualMin) || 0) + mins;
+        t.timeLog = (t.timeLog || []).concat([{ from: r.startedAt, to: isoNow(), min: mins }]);
+      }
+      state.db.timer = null;
+      save();
+      if (!silent) { render(); toast(T('اتسجل') + ' ' + L.fmtDuration(mins)); }
+      return mins;
+    },
+    toggle: function (taskId) {
+      if (Timer.running() && state.db.timer.taskId === taskId) Timer.stop(false);
+      else Timer.start(taskId);
+    },
+    // live clock in the UI: only the running chip text changes, no re-render
+    tick: function () {
+      var els = document.querySelectorAll('[data-timer-live]');
+      if (!els.length) return;
+      var ms = Timer.elapsedMs();
+      var s = Math.floor(ms / 1000);
+      var txt = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      Array.prototype.forEach.call(els, function (el) { el.textContent = txt; });
+    }
+  };
+  App.timer = Timer;
 
   /* ---------------- task reminders ---------------- */
   var REM_LEADS = [0, 10, 30, 60, 1440];

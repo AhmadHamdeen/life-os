@@ -1126,3 +1126,7 @@ button.card-head { padding: 0; margin-bottom: 0; }
 .asst-search input{width:18px;height:18px;accent-color:var(--gold)}
 
 .sugg-row{width:100%;background:transparent;text-align:start;font:inherit}
+
+/* ---- task timer ---- */
+.timer-btn.is-on{color:var(--gold);background:var(--gold-soft)}
+.timer-chip{font-variant-numeric:tabular-nums}

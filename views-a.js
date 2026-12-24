@@ -93,6 +93,12 @@
       var late = t.deadline < L.todayKey() && L.isOpen(t);
       meta.push('<span class="chip ' + (late ? 'bad' : '') + '">' + ico('flag', 12) + esc(App.fmtShort(t.deadline)) + '</span>');
     }
+    var run = App.timer && App.timer.running();
+    if (run && run.taskId === t.id) {
+      meta.push('<span class="chip gold timer-chip">' + ico('clock', 12) + '<span data-timer-live>00:00</span></span>');
+    } else if (Number(t.actualMin) > 0) {
+      meta.push('<span class="chip">' + ico('clock', 12) + esc(App.dur(t.actualMin)) + (t.estimateMin ? ' / ' + esc(App.dur(t.estimateMin)) : '') + '</span>');
+    }
     if (t.reminder && t.reminder.at) {
       var rw = App.reminders.when(t);
       var fired = !!(t.reminder.notifiedAt);
@@ -118,6 +124,7 @@
       subs +
       '</div>' +
       '<div class="task-actions">' +
+      '<button class="icon-btn timer-btn' + (run && run.taskId === t.id ? ' is-on' : '') + '" data-act="timer-toggle" data-id="' + t.id + '" title="' + esc(run && run.taskId === t.id ? T('وقّف المؤقت') : T('ابدأ المؤقت')) + '">' + ico(run && run.taskId === t.id ? 'pause' : 'play', 15) + '</button>' +
       '<button class="icon-btn" data-drag="1" data-id="' + t.id + '" title="' + esc(T('ترتيب')) + '">' + ico('drag', 15) + '</button>' +
       '<button class="icon-btn" data-act="edit-task" data-id="' + t.id + '" title="' + esc(T('تعديل')) + '">' + ico('edit', 15) + '</button>' +
       '<button class="icon-btn danger" data-act="del-task" data-id="' + t.id + '" title="' + esc(T('حذف')) + '">' + ico('trash', 15) + '</button>' +
@@ -198,11 +205,18 @@
         var a = L.hhmmToMin(t.start), b = L.hhmmToMin(t.end);
         isNow = nMin >= a && nMin <= b;
       }
-      return '<div class="tl-row' + (t.status === 'done' ? ' is-done' : '') + (isNow ? ' is-now' : '') + '">' +
+      var runT = App.timer && App.timer.running();
+      var isRunning = !!(runT && runT.taskId === t.id);
+      return '<div class="tl-row' + (t.status === 'done' ? ' is-done' : '') + (isNow ? ' is-now' : '') + (isRunning ? ' is-running' : '') + '">' +
         '<div class="tl-time num">' + esc(t.start || '') + '</div>' +
         '<div class="tl-body"><div class="task-title" style="font-size:13.5px">' + esc(t.title) + '</div>' +
         '<div class="task-meta"><span class="chip">' + esc(statusLabel(t.status)) + '</span>' +
-        (t.end ? '<span class="chip">→ ' + esc(t.end) + '</span>' : '') + '</div></div></div>';
+        (t.end ? '<span class="chip">→ ' + esc(t.end) + '</span>' : '') +
+        (isRunning ? '<span class="chip gold timer-chip">' + ico('clock', 12) + '<span data-timer-live>00:00</span></span>'
+          : (Number(t.actualMin) > 0 ? '<span class="chip">' + ico('clock', 12) + esc(App.dur(t.actualMin)) + '</span>' : '')) +
+        '</div></div>' +
+        '<button class="icon-btn timer-btn' + (isRunning ? ' is-on' : '') + '" data-act="timer-toggle" data-id="' + t.id + '">' +
+        ico(isRunning ? 'pause' : 'play', 15) + '</button></div>';
     }).join('') : '<div class="dim small">' + T('مفيش مواعيد محددة النهاردة — ضيف مهمة بوقت وهتظهر هنا.') + '</div>';
 
     // every score part opens the page it is about
